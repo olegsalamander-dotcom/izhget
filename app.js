@@ -206,7 +206,7 @@ function formatPostText(text) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
-  escaped = escaped.replace(/\[(club|public|event|id)(\d+)\|([^\]]+)\]/g, (_, type, id, label) => {
+  escaped = escaped.replace(/\[(club\vert{}public\vert{}event\vert{}id)(\d+)\Vert{}([^\]]+)\]/g, (_, type, id, label) => {
     const prefix = type === 'id' ? 'id' : 'club';
     return `<a href="https://vk.ru/${prefix}${id}" target="_blank" rel="noopener">${label}</a>`;
   });
@@ -376,12 +376,9 @@ function updateHeaderAndLoadMore() {
 
   const label = state.groupName || state.domain;
   const shownCount = state.visiblePosts.length;
-  const suffix = state.tagFilter
-    ? `совпадений: ${shownCount} из ${state.rawPosts.length}`
-    : `показано ${shownCount}`;
 
   dom.groupTitle.textContent = label;
-  dom.groupSubtitle.textContent = `vk.ru/${state.screenName || state.domain} • ${suffix}`;
+  dom.groupSubtitle.textContent = `vk.ru/${state.screenName || state.domain} • показано ${shownCount}`;
 
   const hasMoreOnWall = state.totalCount === null
     ? state.rawPosts.length > 0
@@ -445,177 +442,4 @@ async function loadFeed({ append = false } = {}) {
     state.offset = 0;
     state.totalCount = null;
     state.newestTimestamp = 0;
-    state.lastSeenId = Number(localStorage.getItem(`vk_last_seen_${domain}`) || 0);
-    append = false;
-  }
-
-  setLoadingState(true);
-  dom.statusText.textContent = append
-    ? `Догрузка ${domain}...`
-    : `Загрузка ${domain}...`;
-
-  try {
-    const response = await callVkApi('wall.get', {
-      domain,
-      count: POSTS_COUNT,
-      offset: state.offset,
-      extended: 1,
-      access_token: token
-    });
-
-    const items = response.items || [];
-    const groupInfo = (response.groups || [])[0];
-    if (groupInfo) {
-      state.groupName = groupInfo.name;
-      state.screenName = groupInfo.screen_name;
-    }
-    if (typeof response.count === 'number') {
-      state.totalCount = response.count;
-    }
-
-    const existingIds = new Set(state.rawPosts.map((p) => p.id));
-    const uniqueNewItems = items.filter((p) => !existingIds.has(p.id));
-
-    state.offset += items.length;
-    state.rawPosts = append ? [...state.rawPosts, ...uniqueNewItems] : items;
-
-    if (state.rawPosts.length) {
-      state.newestTimestamp = Math.max(...state.rawPosts.map((p) => p.date));
-      const maxPostId = state.rawPosts.reduce((max, p) => Math.max(max, p.id), 0);
-      if (maxPostId > state.lastSeenId) {
-        localStorage.setItem(`vk_last_seen_${domain}`, String(maxPostId));
-        state.lastSeenId = maxPostId;
-      }
-    }
-
-    applyFilterAndRender();
-
-    if (append && !uniqueNewItems.length) {
-      loadMoreWrap.hidden = true;
-    }
-
-    dom.lastUpdateText.textContent = 'Обновлено в ' + new Date().toLocaleTimeString('ru-RU', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    });
-  } catch (err) {
-    showError(err.message);
-    dom.statusText.textContent = 'Ошибка загрузки';
-    updateHeaderAndLoadMore();
-  } finally {
-    setLoadingState(false);
-  }
-}
-
-function showError(msg) {
-  dom.errorBox.textContent = msg;
-  dom.errorBox.hidden = false;
-}
-
-dom.feed.addEventListener('click', (e) => {
-  const tile = e.target.closest('.photo-tile');
-  if (!tile) return;
-  const fullSrc = tile.dataset.fullSrc;
-  if (!fullSrc) return;
-  dom.lightboxImg.src = fullSrc;
-  dom.lightbox.classList.add('active');
-  dom.lightbox.setAttribute('aria-hidden', 'false');
-});
-
-function closeLightbox() {
-  dom.lightbox.classList.remove('active');
-  dom.lightbox.setAttribute('aria-hidden', 'true');
-  dom.lightboxImg.src = '';
-}
-
-dom.lightbox.addEventListener('click', closeLightbox);
-
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && dom.lightbox.classList.contains('active')) {
-    closeLightbox();
-  }
-});
-
-textOnlyBtn.addEventListener('click', () => {
-  state.textOnly = !state.textOnly;
-  localStorage.setItem('vk_text_only', state.textOnly ? '1' : '0');
-  syncTextOnlyButton();
-  if (state.rawPosts.length) {
-    applyFilterAndRender();
-  }
-});
-
-dom.toggleSettingsBtn.addEventListener('click', () => {
-  const isOpen = controlsSpoiler.classList.contains('open');
-  setSettingsOpen(!isOpen);
-});
-
-dom.saveTokenBtn.addEventListener('click', () => {
-  const val = dom.tokenInput.value.trim();
-  if (val) {
-    localStorage.setItem('vk_service_token', val);
-    setSettingsOpen(false);
-    loadFeed({ append: false });
-  }
-});
-
-function applyTagFilter() {
-  const normalized = normalizeTag(tagInput.value);
-  tagInput.value = normalized;
-  state.tagFilter = normalized;
-  localStorage.setItem(`vk_tag_filter_${state.domain}`, normalized);
-  applyFilterAndRender();
-}
-
-applyTagBtn.addEventListener('click', applyTagFilter);
-
-clearTagBtn.addEventListener('click', () => {
-  tagInput.value = '';
-  state.tagFilter = '';
-  localStorage.removeItem(`vk_tag_filter_${state.domain}`);
-  applyFilterAndRender();
-});
-
-tagInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') applyTagFilter();
-});
-
-dom.loadBtn.addEventListener('click', () => {
-  setSettingsOpen(false);
-  loadFeed({ append: false });
-});
-
-loadMoreBtn.addEventListener('click', () => loadFeed({ append: true }));
-
-dom.domainInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    setSettingsOpen(false);
-    loadFeed({ append: false });
-  }
-});
-
-(function init() {
-  const savedDomain = localStorage.getItem('vk_saved_domain') || DEFAULT_DOMAIN;
-  const savedToken = localStorage.getItem('vk_service_token') || '';
-  const savedTag = localStorage.getItem(`vk_tag_filter_${savedDomain}`) || '';
-  const savedTextOnly = localStorage.getItem('vk_text_only') === '1';
-
-  state.domain = savedDomain;
-  state.tagFilter = savedTag;
-  state.textOnly = savedTextOnly;
-
-  dom.domainInput.value = `https://vk.ru/${savedDomain}`;
-  dom.tokenInput.value = savedToken;
-  tagInput.value = savedTag;
-  updateVkButton(savedDomain);
-  updateFilterBadge();
-  syncTextOnlyButton();
-
-  if (!savedToken) {
-    setSettingsOpen(true);
-  } else {
-    setSettingsOpen(false);
-    loadFeed({ append: false });
-  }
-})();
+    state.
