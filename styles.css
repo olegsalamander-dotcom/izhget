@@ -42,10 +42,19 @@ header {
   margin-bottom: 14px;
 }
 
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
 .brand {
   display: flex;
   flex-direction: column;
-  width: 100%;
+  min-width: 0;
+  flex: 1;
 }
 
 .brand h1 {
@@ -61,6 +70,20 @@ header {
   font-size: 0.72rem;
   color: var(--text-muted);
   margin-top: 3px;
+}
+
+.group-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.group-avatar[hidden] {
+  display: none;
 }
 
 .header-actions {
