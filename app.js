@@ -17,6 +17,8 @@ const state = {
 };
 
 const dom = {
+  header: document.querySelector('header'),
+  brand: document.querySelector('.brand'),
   groupTitle: document.getElementById('groupTitle'),
   groupSubtitle: document.getElementById('groupSubtitle'),
   domainInput: document.getElementById('domainInput'),
@@ -27,6 +29,7 @@ const dom = {
   loadBtn: document.getElementById('loadBtn'),
   refreshBtn: document.getElementById('refreshBtn'),
   openVkBtn: document.getElementById('openVkBtn'),
+  headerActions: document.querySelector('.header-actions'),
   errorBox: document.getElementById('errorBox'),
   statusText: document.getElementById('statusText'),
   lastUpdateText: document.getElementById('lastUpdateText'),
@@ -35,25 +38,52 @@ const dom = {
   lightboxImg: document.getElementById('lightboxImg')
 };
 
-// Спойлер со всеми настройками (включая поле ссылки на паблик)
-const controlsSpoiler = document.querySelector('.controls');
-controlsSpoiler.setAttribute('aria-hidden', 'true');
+// Пересобираем шапку: верхняя строка (заголовок + значок ↻), нижняя строка (кнопки)
+const headerTop = document.createElement('div');
+headerTop.className = 'header-top';
 
-// Кнопка переключения режима "Только текст" в шапке
+dom.refreshBtn.classList.add('primary', 'icon-btn');
+dom.refreshBtn.textContent = '↻';
+dom.refreshBtn.setAttribute('aria-label', 'Обновить ленту');
+
+dom.openVkBtn.textContent = 'В ВК ↗';
+dom.toggleSettingsBtn.classList.add('icon-btn');
+dom.toggleSettingsBtn.setAttribute('aria-label', 'Настройки');
+
 const textOnlyBtn = document.createElement('button');
 textOnlyBtn.id = 'textOnlyBtn';
 textOnlyBtn.type = 'button';
 textOnlyBtn.textContent = 'Только текст';
 textOnlyBtn.title = 'Скрыть изображения и показывать только текст постов';
-dom.refreshBtn.insertAdjacentElement('afterend', textOnlyBtn);
 
-// Добавляем поле фильтра по тегу в блок настроек
+dom.headerActions.innerHTML = '';
+dom.headerActions.append(textOnlyBtn, dom.openVkBtn, dom.toggleSettingsBtn);
+
+headerTop.append(dom.brand, dom.refreshBtn);
+dom.header.innerHTML = '';
+dom.header.append(headerTop, dom.headerActions);
+
+// Спойлер со всеми настройками
+const controlsSpoiler = document.querySelector('.controls');
+controlsSpoiler.setAttribute('aria-hidden', 'true');
+
+// Короткие подписи в настройках
+const domainLabel = controlsSpoiler.querySelector('label[for="domainInput"]');
+if (domainLabel) domainLabel.textContent = 'Паблик';
+
+const tokenLabel = controlsSpoiler.querySelector('label[for="tokenInput"]');
+if (tokenLabel) tokenLabel.textContent = 'Ключ ВК';
+
+const tokenHint = controlsSpoiler.querySelector('.hint');
+if (tokenHint) tokenHint.textContent = 'Сохраняется только в браузере';
+
+// Строка фильтра по тегу
 const tagRow = document.createElement('div');
 tagRow.className = 'settings-row';
 tagRow.innerHTML = `
   <div class="input-group">
-    <label for="tagInput">Фильтр по тегу (например: #срочно@izhget или срочно)</label>
-    <input id="tagInput" type="text" placeholder="#срочно@izhget" />
+    <label for="tagInput">Тег</label>
+    <input id="tagInput" type="text" placeholder="#срочно@izhget или срочно" />
   </div>
   <div class="settings-buttons">
     <button id="applyTagBtn" type="button">Применить</button>
@@ -80,25 +110,21 @@ loadMoreWrap.hidden = true;
 const loadMoreBtn = document.createElement('button');
 loadMoreBtn.id = 'loadMoreBtn';
 loadMoreBtn.type = 'button';
-loadMoreBtn.textContent = `↓ Загрузить ещё ${POSTS_COUNT} постов`;
+loadMoreBtn.textContent = `↓ Ещё ${POSTS_COUNT}`;
 loadMoreWrap.appendChild(loadMoreBtn);
 dom.feed.insertAdjacentElement('afterend', loadMoreWrap);
 
-// Управление спойлером настроек
 function setSettingsOpen(open) {
   controlsSpoiler.classList.toggle('open', open);
   controlsSpoiler.setAttribute('aria-hidden', String(!open));
   dom.toggleSettingsBtn.classList.toggle('active-toggle', open);
 }
 
-// Обновление состояния кнопки "Только текст"
 function syncTextOnlyButton() {
   textOnlyBtn.classList.toggle('active-toggle', state.textOnly);
   textOnlyBtn.setAttribute('aria-pressed', String(state.textOnly));
-  textOnlyBtn.textContent = state.textOnly ? 'Только текст: ВКЛ' : 'Только текст';
 }
 
-// Нормализация тега для поиска
 function normalizeTag(raw) {
   let clean = (raw || '').trim().toLowerCase();
   if (!clean) return '';
@@ -106,7 +132,6 @@ function normalizeTag(raw) {
   return clean;
 }
 
-// Проверка поста по активному тегу
 function matchesTagFilter(post, tag) {
   if (!tag) return true;
   const mainText = (post.text || '').toLowerCase();
@@ -116,7 +141,6 @@ function matchesTagFilter(post, tag) {
   return mainText.includes(tag) || repostText.includes(tag);
 }
 
-// Извлечение короткого имени паблика из любой ссылки
 function parseDomain(raw) {
   let clean = (raw || '').trim();
   if (!clean) return DEFAULT_DOMAIN;
@@ -126,7 +150,6 @@ function parseDomain(raw) {
   return clean || DEFAULT_DOMAIN;
 }
 
-// Обновление ссылки для кнопки "Открыть в ВК"
 function updateVkButton(domain) {
   const webUrl = `https://vk.ru/${domain}`;
   dom.openVkBtn.href = webUrl;
@@ -141,7 +164,6 @@ function updateVkButton(domain) {
   };
 }
 
-// JSONP-вызов к VK API в обход CORS
 function callVkApi(method, params) {
   return new Promise((resolve, reject) => {
     const callbackName = `vk_cb_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
@@ -182,7 +204,6 @@ function callVkApi(method, params) {
   });
 }
 
-// Форматирование текста поста (ссылки и ВК-упоминания)
 function formatPostText(text) {
   if (!text) return '';
   let escaped = text
@@ -202,7 +223,6 @@ function formatPostText(text) {
   return escaped;
 }
 
-// Выбор лучшего размера фото из массива sizes
 function getBestPhotoUrl(photo) {
   if (!photo || !photo.sizes) return null;
   const priority = ['w', 'z', 'y', 'x', 'r', 'q', 'p', 'm', 's'];
@@ -213,7 +233,6 @@ function getBestPhotoUrl(photo) {
   return photo.sizes[photo.sizes.length - 1]?.url || null;
 }
 
-// Форматирование точной даты
 function formatDate(unixTime) {
   const date = new Date(unixTime * 1000);
   return date.toLocaleString('ru-RU', {
@@ -224,7 +243,6 @@ function formatDate(unixTime) {
   });
 }
 
-// Счётчик времени назад от текущего момента
 function formatTimeAgo(unixTime) {
   const diffSec = Math.max(0, Math.floor(Date.now() / 1000) - unixTime);
   const totalMinutes = Math.floor(diffSec / 60);
@@ -249,7 +267,6 @@ function formatTimeAgo(unixTime) {
   return 'только что';
 }
 
-// Класс раскладки плитки в зависимости от числа фото
 function getPhotoGridClass(count) {
   if (count <= 1) return 'count-1';
   if (count === 2) return 'count-2';
@@ -258,7 +275,6 @@ function getPhotoGridClass(count) {
   return 'count-5plus';
 }
 
-// Отрисовка вложений (в режиме "только текст" картинки скрываются)
 function renderAttachments(attachments) {
   if (!attachments || !attachments.length) return '';
 
@@ -304,7 +320,6 @@ function renderAttachments(attachments) {
   return html;
 }
 
-// Отрисовка одной карточки поста
 function renderPostCard(post) {
   const isPinned = Boolean(post.is_pinned);
   const isNewest = post.date === state.newestTimestamp;
@@ -351,7 +366,6 @@ function renderPostCard(post) {
   `;
 }
 
-// Обновление бейджа фильтра
 function updateFilterBadge() {
   if (state.tagFilter) {
     activeFilterBadge.textContent = `тег: ${state.tagFilter}`;
@@ -362,15 +376,14 @@ function updateFilterBadge() {
   }
 }
 
-// Обновление шапки и кнопки "Загрузить ещё"
 function updateHeaderAndLoadMore() {
   updateFilterBadge();
 
   const label = state.groupName || state.domain;
   const shownCount = state.visiblePosts.length;
   const suffix = state.tagFilter
-    ? `совпадений: ${shownCount} из ${state.rawPosts.length} проверенных`
-    : `показано ${shownCount} записей`;
+    ? `совпадений: ${shownCount} из ${state.rawPosts.length}`
+    : `показано ${shownCount}`;
 
   dom.groupTitle.textContent = label;
   dom.groupSubtitle.textContent = `vk.ru/${state.screenName || state.domain} • ${suffix}`;
@@ -381,17 +394,16 @@ function updateHeaderAndLoadMore() {
 
   loadMoreWrap.hidden = !hasMoreOnWall;
   loadMoreBtn.textContent = state.tagFilter
-    ? `↓ Загрузить ещё ${POSTS_COUNT} постов для поиска ${state.tagFilter}`
-    : `↓ Загрузить ещё ${POSTS_COUNT} постов`;
+    ? `↓ Ещё ${POSTS_COUNT} (поиск ${state.tagFilter})`
+    : `↓ Ещё ${POSTS_COUNT} постов`;
 }
 
-// Пересчёт видимых постов по текущему фильтру и режиму "только текст"
 function applyFilterAndRender() {
   state.visiblePosts = state.rawPosts.filter((p) => matchesTagFilter(p, state.tagFilter));
 
   if (!state.visiblePosts.length) {
     const emptyText = state.tagFilter
-      ? `Среди загруженных записей (${state.rawPosts.length}) нет постов с тегом <b>${state.tagFilter}</b>. Нажмите «Загрузить ещё», чтобы поискать глубже.`
+      ? `Среди проверенных записей (${state.rawPosts.length}) нет постов с тегом <b>${state.tagFilter}</b>. Нажмите «Ещё», чтобы поискать глубже.`
       : 'В этом сообществе пока нет открытых записей.';
     dom.feed.innerHTML = `<div class="post">${emptyText}</div>`;
   } else {
@@ -400,8 +412,8 @@ function applyFilterAndRender() {
 
   updateHeaderAndLoadMore();
   dom.statusText.textContent = state.tagFilter
-    ? `Найдено постов: ${state.visiblePosts.length}`
-    : `Показано постов: ${state.visiblePosts.length}`;
+    ? `Найдено: ${state.visiblePosts.length}`
+    : `Показано: ${state.visiblePosts.length}`;
 }
 
 function setLoadingState(loading) {
@@ -415,7 +427,6 @@ function setLoadingState(loading) {
   }
 }
 
-// Основная функция загрузки
 async function loadFeed({ append = false } = {}) {
   dom.errorBox.hidden = true;
   dom.errorBox.textContent = '';
@@ -428,8 +439,8 @@ async function loadFeed({ append = false } = {}) {
   const token = localStorage.getItem('vk_service_token') || dom.tokenInput.value.trim();
   if (!token) {
     setSettingsOpen(true);
-    dom.statusText.textContent = 'Требуется сервисный ключ ВК';
-    showError('Укажите сервисный ключ доступа ВК в настройках выше и нажмите «Сохранить ключ».');
+    dom.statusText.textContent = 'Требуется ключ ВК';
+    showError('Укажите сервисный ключ доступа ВК в настройках и нажмите «Сохранить ключ».');
     return;
   }
 
@@ -446,8 +457,8 @@ async function loadFeed({ append = false } = {}) {
 
   setLoadingState(true);
   dom.statusText.textContent = append
-    ? `Догрузка постов из ${domain}...`
-    : `Загрузка постов из ${domain}...`;
+    ? `Догрузка ${domain}...`
+    : `Загрузка ${domain}...`;
 
   try {
     const response = await callVkApi('wall.get', {
@@ -508,7 +519,6 @@ function showError(msg) {
   dom.errorBox.hidden = false;
 }
 
-// Лайтбокс по клику на плитку фото
 dom.feed.addEventListener('click', (e) => {
   const tile = e.target.closest('.photo-tile');
   if (!tile) return;
@@ -533,7 +543,6 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// События переключателей и настроек
 textOnlyBtn.addEventListener('click', () => {
   state.textOnly = !state.textOnly;
   localStorage.setItem('vk_text_only', state.textOnly ? '1' : '0');
@@ -593,7 +602,6 @@ dom.domainInput.addEventListener('keydown', (e) => {
   }
 });
 
-// Инициализация при открытии страницы
 (function init() {
   const savedDomain = localStorage.getItem('vk_saved_domain') || DEFAULT_DOMAIN;
   const savedToken = localStorage.getItem('vk_service_token') || '';
