@@ -17,100 +17,74 @@ const state = {
 };
 
 const dom = {
-  header: document.querySelector('header'),
-  brand: document.querySelector('.brand'),
   groupTitle: document.getElementById('groupTitle'),
   groupSubtitle: document.getElementById('groupSubtitle'),
-  domainInput: document.getElementById('domainInput'),
-  tokenInput: document.getElementById('tokenInput'),
-  tokenBox: document.getElementById('tokenBox'),
-  toggleSettingsBtn: document.getElementById('toggleSettingsBtn'),
-  saveTokenBtn: document.getElementById('saveTokenBtn'),
-  loadBtn: document.getElementById('loadBtn'),
+  textOnlyBtn: document.getElementById('textOnlyBtn'),
   openVkBtn: document.getElementById('openVkBtn'),
-  headerActions: document.querySelector('.header-actions'),
+  toggleSettingsBtn: document.getElementById('toggleSettingsBtn'),
+  settingsSpoiler: document.getElementById('settingsSpoiler'),
+  domainInput: document.getElementById('domainInput'),
+  loadBtn: document.getElementById('loadBtn'),
+  tagInput: document.getElementById('tagInput'),
+  applyTagBtn: document.getElementById('applyTagBtn'),
+  clearTagBtn: document.getElementById('clearTagBtn'),
+  tokenInput: document.getElementById('tokenInput'),
+  saveTokenBtn: document.getElementById('saveTokenBtn'),
   errorBox: document.getElementById('errorBox'),
   statusText: document.getElementById('statusText'),
+  activeFilterBadge: document.getElementById('activeFilterBadge'),
   lastUpdateText: document.getElementById('lastUpdateText'),
   feed: document.getElementById('feed'),
+  loadMoreWrap: document.getElementById('loadMoreWrap'),
+  loadMoreBtn: document.getElementById('loadMoreBtn'),
   lightbox: document.getElementById('lightbox'),
   lightboxImg: document.getElementById('lightboxImg')
 };
 
-// Настраиваем кнопки шапки
-dom.openVkBtn.textContent = 'В ВК ↗';
-dom.toggleSettingsBtn.classList.add('icon-btn');
-dom.toggleSettingsBtn.setAttribute('aria-label', 'Настройки');
+// Подключаем PWA-манифест через Blob URL (без ошибок кодирования в HTML)
+function setupPwaManifest() {
+  try {
+    const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#1c1c1f"/><rect x="38" y="48" width="116" height="18" rx="6" fill="#e05a47"/><rect x="38" y="87" width="116" height="18" rx="6" fill="#ececef"/><rect x="38" y="126" width="76" height="18" rx="6" fill="#8e8e98"/></svg>`;
+    const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
 
-const textOnlyBtn = document.createElement('button');
-textOnlyBtn.id = 'textOnlyBtn';
-textOnlyBtn.type = 'button';
-textOnlyBtn.textContent = 'Только текст';
-textOnlyBtn.title = 'Скрыть изображения и показывать только текст постов';
+    const manifest = {
+      name: 'VK Lenta',
+      short_name: 'VK Lenta',
+      start_url: '.',
+      scope: '.',
+      display: 'standalone',
+      background_color: '#141416',
+      theme_color: '#141416',
+      icons: [
+        {
+          src: iconUrl,
+          sizes: '192x192',
+          type: 'image/svg+xml',
+          purpose: 'any maskable'
+        }
+      ]
+    };
 
-if (dom.headerActions && dom.openVkBtn) {
-  dom.headerActions.insertBefore(textOnlyBtn, dom.openVkBtn);
-}
+    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+    const manifestUrl = URL.createObjectURL(blob);
 
-// Спойлер со всеми настройками
-const controlsSpoiler = document.querySelector('.controls');
-if (controlsSpoiler) {
-  controlsSpoiler.setAttribute('aria-hidden', 'true');
-}
-
-// Строка фильтра по тегу
-const tagRow = document.createElement('div');
-tagRow.className = 'settings-row';
-tagRow.innerHTML = `
-  <div class="input-group">
-    <label for="tagInput">Тег</label>
-    <input id="tagInput" type="text" placeholder="#срочно@izhget или срочно" />
-  </div>
-  <div class="settings-buttons">
-    <button id="applyTagBtn" type="button">Применить</button>
-    <button id="clearTagBtn" type="button">Сбросить</button>
-  </div>
-`;
-if (dom.tokenBox) {
-  dom.tokenBox.insertBefore(tagRow, dom.tokenBox.firstElementChild);
-}
-
-const tagInput = document.getElementById('tagInput');
-const applyTagBtn = document.getElementById('applyTagBtn');
-const clearTagBtn = document.getElementById('clearTagBtn');
-
-// Индикатор активного фильтра в строке статуса
-const activeFilterBadge = document.createElement('span');
-activeFilterBadge.className = 'filter-pill';
-activeFilterBadge.hidden = true;
-if (dom.statusText) {
-  dom.statusText.insertAdjacentElement('afterend', activeFilterBadge);
-}
-
-// Блок с кнопкой "Загрузить ещё" после ленты
-const loadMoreWrap = document.createElement('div');
-loadMoreWrap.className = 'load-more-wrap';
-loadMoreWrap.hidden = true;
-
-const loadMoreBtn = document.createElement('button');
-loadMoreBtn.id = 'loadMoreBtn';
-loadMoreBtn.type = 'button';
-loadMoreBtn.textContent = `↓ Ещё ${POSTS_COUNT}`;
-loadMoreWrap.appendChild(loadMoreBtn);
-if (dom.feed) {
-  dom.feed.insertAdjacentElement('afterend', loadMoreWrap);
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = manifestUrl;
+    document.head.appendChild(link);
+  } catch (_) {
+    // Игнорируем, если браузер ограничивает blob-манифест
+  }
 }
 
 function setSettingsOpen(open) {
-  if (!controlsSpoiler) return;
-  controlsSpoiler.classList.toggle('open', open);
-  controlsSpoiler.setAttribute('aria-hidden', String(!open));
+  dom.settingsSpoiler.hidden = !open;
   dom.toggleSettingsBtn.classList.toggle('active-toggle', open);
 }
 
 function syncTextOnlyButton() {
-  textOnlyBtn.classList.toggle('active-toggle', state.textOnly);
-  textOnlyBtn.setAttribute('aria-pressed', String(state.textOnly));
+  dom.textOnlyBtn.classList.toggle('active-toggle', state.textOnly);
+  dom.textOnlyBtn.setAttribute('aria-pressed', String(state.textOnly));
 }
 
 function normalizeTag(raw) {
@@ -123,9 +97,10 @@ function normalizeTag(raw) {
 function matchesTagFilter(post, tag) {
   if (!tag) return true;
   const mainText = (post.text || '').toLowerCase();
-  const repostText = (post.copy_history && post.copy_history[0] && post.copy_history[0].text)
-    ? post.copy_history[0].text.toLowerCase()
-    : '';
+  const repostText =
+    post.copy_history && post.copy_history[0] && post.copy_history[0].text
+      ? post.copy_history[0].text.toLowerCase()
+      : '';
   return mainText.includes(tag) || repostText.includes(tag);
 }
 
@@ -164,7 +139,7 @@ function callVkApi(method, params) {
 
     const timeout = setTimeout(() => {
       cleanup();
-      reject(new Error('Таймаут ответа от VK API. Проверьте подключение или токен.'));
+      reject(new Error('Таймаут ответа от VK API. Проверьте сеть или ключ.'));
     }, 12000);
 
     function cleanup() {
@@ -175,16 +150,18 @@ function callVkApi(method, params) {
 
     window[callbackName] = (data) => {
       cleanup();
-      if (data.error) {
+      if (data && data.error) {
         reject(new Error(`Ошибка ВК (${data.error.error_code}): ${data.error.error_msg}`));
-      } else {
+      } else if (data && data.response) {
         resolve(data.response);
+      } else {
+        reject(new Error('Пустой ответ от VK API.'));
       }
     };
 
     script.onerror = () => {
       cleanup();
-      reject(new Error('Не удалось загрузить скрипт VK API (возможно, блокировщик рекламы блокирует api.vk.com).'));
+      reject(new Error('Не удалось загрузить ответ от api.vk.com.'));
     };
 
     script.src = `https://api.vk.com/method/${method}?${query.toString()}`;
@@ -356,11 +333,11 @@ function renderPostCard(post) {
 
 function updateFilterBadge() {
   if (state.tagFilter) {
-    activeFilterBadge.textContent = `тег: ${state.tagFilter}`;
-    activeFilterBadge.hidden = false;
+    dom.activeFilterBadge.textContent = `тег: ${state.tagFilter}`;
+    dom.activeFilterBadge.hidden = false;
   } else {
-    activeFilterBadge.textContent = '';
-    activeFilterBadge.hidden = true;
+    dom.activeFilterBadge.textContent = '';
+    dom.activeFilterBadge.hidden = true;
   }
 }
 
@@ -373,12 +350,11 @@ function updateHeaderAndLoadMore() {
   dom.groupTitle.textContent = label;
   dom.groupSubtitle.textContent = `vk.ru/${state.screenName || state.domain} • показано ${shownCount}`;
 
-  const hasMoreOnWall = state.totalCount === null
-    ? state.rawPosts.length > 0
-    : state.offset < state.totalCount;
+  const hasMoreOnWall =
+    state.totalCount === null ? state.rawPosts.length > 0 : state.offset < state.totalCount;
 
-  loadMoreWrap.hidden = !hasMoreOnWall;
-  loadMoreBtn.textContent = state.tagFilter
+  dom.loadMoreWrap.hidden = !hasMoreOnWall;
+  dom.loadMoreBtn.textContent = state.tagFilter
     ? `↓ Ещё ${POSTS_COUNT} (поиск ${state.tagFilter})`
     : `↓ Ещё ${POSTS_COUNT} постов`;
 }
@@ -403,11 +379,11 @@ function applyFilterAndRender() {
 
 function setLoadingState(loading) {
   dom.loadBtn.disabled = loading;
-  loadMoreBtn.disabled = loading;
-  if (applyTagBtn) applyTagBtn.disabled = loading;
-  if (clearTagBtn) clearTagBtn.disabled = loading;
+  dom.loadMoreBtn.disabled = loading;
+  dom.applyTagBtn.disabled = loading;
+  dom.clearTagBtn.disabled = loading;
   if (loading) {
-    loadMoreBtn.textContent = 'Загрузка...';
+    dom.loadMoreBtn.textContent = 'Загрузка...';
   }
 }
 
@@ -423,8 +399,8 @@ async function loadFeed({ append = false } = {}) {
   const token = localStorage.getItem('vk_service_token') || dom.tokenInput.value.trim();
   if (!token) {
     setSettingsOpen(true);
-    dom.statusText.textContent = 'Требуется ключ ВК';
-    showError('Укажите сервисный ключ доступа ВК в настройках и нажмите «Сохранить ключ».');
+    dom.statusText.textContent = 'Нужен ключ ВК';
+    showError('Укажите сервисный ключ доступа ВК в настройках и нажмите «Сохранить».');
     return;
   }
 
@@ -440,9 +416,7 @@ async function loadFeed({ append = false } = {}) {
   }
 
   setLoadingState(true);
-  dom.statusText.textContent = append
-    ? `Догрузка ${domain}...`
-    : `Загрузка ${domain}...`;
+  dom.statusText.textContent = append ? `Догрузка ${domain}...` : `Загрузка ${domain}...`;
 
   try {
     const response = await callVkApi('wall.get', {
@@ -481,14 +455,16 @@ async function loadFeed({ append = false } = {}) {
     applyFilterAndRender();
 
     if (append && !uniqueNewItems.length) {
-      loadMoreWrap.hidden = true;
+      dom.loadMoreWrap.hidden = true;
     }
 
-    dom.lastUpdateText.textContent = 'Обновлено в ' + new Date().toLocaleTimeString('ru-RU', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    });
+    dom.lastUpdateText.textContent =
+      'Обновлено в ' +
+      new Date().toLocaleTimeString('ru-RU', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
   } catch (err) {
     showError(err.message);
     dom.statusText.textContent = 'Ошибка загрузки';
@@ -527,7 +503,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-textOnlyBtn.addEventListener('click', () => {
+dom.textOnlyBtn.addEventListener('click', () => {
   state.textOnly = !state.textOnly;
   localStorage.setItem('vk_text_only', state.textOnly ? '1' : '0');
   syncTextOnlyButton();
@@ -537,8 +513,7 @@ textOnlyBtn.addEventListener('click', () => {
 });
 
 dom.toggleSettingsBtn.addEventListener('click', () => {
-  const isOpen = controlsSpoiler && controlsSpoiler.classList.contains('open');
-  setSettingsOpen(!isOpen);
+  setSettingsOpen(dom.settingsSpoiler.hidden);
 });
 
 dom.saveTokenBtn.addEventListener('click', () => {
@@ -551,35 +526,32 @@ dom.saveTokenBtn.addEventListener('click', () => {
 });
 
 function applyTagFilter() {
-  if (!tagInput) return;
-  const normalized = normalizeTag(tagInput.value);
-  tagInput.value = normalized;
+  const normalized = normalizeTag(dom.tagInput.value);
+  dom.tagInput.value = normalized;
   state.tagFilter = normalized;
   localStorage.setItem(`vk_tag_filter_${state.domain}`, normalized);
   applyFilterAndRender();
 }
 
-if (applyTagBtn) applyTagBtn.addEventListener('click', applyTagFilter);
-if (clearTagBtn) {
-  clearTagBtn.addEventListener('click', () => {
-    if (tagInput) tagInput.value = '';
-    state.tagFilter = '';
-    localStorage.removeItem(`vk_tag_filter_${state.domain}`);
-    applyFilterAndRender();
-  });
-}
-if (tagInput) {
-  tagInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') applyTagFilter();
-  });
-}
+dom.applyTagBtn.addEventListener('click', applyTagFilter);
+
+dom.clearTagBtn.addEventListener('click', () => {
+  dom.tagInput.value = '';
+  state.tagFilter = '';
+  localStorage.removeItem(`vk_tag_filter_${state.domain}`);
+  applyFilterAndRender();
+});
+
+dom.tagInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') applyTagFilter();
+});
 
 dom.loadBtn.addEventListener('click', () => {
   setSettingsOpen(false);
   loadFeed({ append: false });
 });
 
-loadMoreBtn.addEventListener('click', () => loadFeed({ append: true }));
+dom.loadMoreBtn.addEventListener('click', () => loadFeed({ append: true }));
 
 dom.domainInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
@@ -589,6 +561,8 @@ dom.domainInput.addEventListener('keydown', (e) => {
 });
 
 (function init() {
+  setupPwaManifest();
+
   const savedDomain = localStorage.getItem('vk_saved_domain') || DEFAULT_DOMAIN;
   const savedToken = localStorage.getItem('vk_service_token') || '';
   const savedTag = localStorage.getItem(`vk_tag_filter_${savedDomain}`) || '';
@@ -600,7 +574,7 @@ dom.domainInput.addEventListener('keydown', (e) => {
 
   dom.domainInput.value = `https://vk.ru/${savedDomain}`;
   dom.tokenInput.value = savedToken;
-  if (tagInput) tagInput.value = savedTag;
+  dom.tagInput.value = savedTag;
   updateVkButton(savedDomain);
   updateFilterBadge();
   syncTextOnlyButton();
