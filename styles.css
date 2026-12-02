@@ -96,17 +96,6 @@ button:hover,
   border-color: #45454d;
 }
 
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-  font-weight: 600;
-}
-
-button.primary:hover {
-  filter: brightness(1.1);
-}
-
 button.icon-btn {
   width: 36px;
   padding: 0;
@@ -126,20 +115,20 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Спойлер со всеми настройками */
+/* Спойлер настроек */
 .controls {
-  display: none;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 14px;
   margin-bottom: 16px;
+  display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.controls.open {
-  display: flex;
+.controls[hidden] {
+  display: none;
 }
 
 .input-row {
@@ -180,24 +169,18 @@ input:focus {
   border-color: var(--accent);
 }
 
+.settings-buttons {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .token-box {
   display: flex;
   flex-direction: column;
   padding-top: 12px;
   border-top: 1px solid var(--border);
-  gap: 12px;
-}
-
-.settings-row {
-  display: flex;
-  gap: 8px;
-  align-items: flex-end;
-}
-
-.settings-buttons {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
+  gap: 10px;
 }
 
 .token-actions {
@@ -225,10 +208,16 @@ input:focus {
   flex-wrap: wrap;
 }
 
+.status-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .filter-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   padding: 2px 8px;
   border-radius: 4px;
   background: var(--accent-soft);
@@ -355,7 +344,7 @@ input:focus {
   margin-bottom: 6px;
 }
 
-/* Раскладка картинок как раньше, с корректными пропорциями */
+/* Плитка фото */
 .photo-grid {
   margin-top: 12px;
   display: grid;
@@ -466,11 +455,15 @@ input:focus {
   color: var(--text);
 }
 
-/* Подгрузка следующих постов */
+/* Догрузка */
 .load-more-wrap {
   margin-top: 16px;
   display: flex;
   justify-content: center;
+}
+
+.load-more-wrap[hidden] {
+  display: none;
 }
 
 #loadMoreBtn {
@@ -479,7 +472,7 @@ input:focus {
   height: 38px;
 }
 
-/* Лайтбокс для картинок */
+/* Лайтбокс */
 .lightbox {
   display: none;
   position: fixed;
@@ -504,7 +497,7 @@ input:focus {
 }
 
 @media (max-width: 560px) {
-  .settings-row {
+  .input-row {
     flex-direction: column;
     align-items: stretch;
   }
@@ -515,11 +508,6 @@ input:focus {
 }
 
 @media (max-width: 520px) {
-  .input-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .photo-grid.count-5plus {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
