@@ -32,7 +32,7 @@ body {
   margin: 0 auto;
 }
 
-/* Шапка: строка 1 — заголовок + значок обновления, строка 2 — действия */
+/* Шапка */
 header {
   display: flex;
   flex-direction: column;
@@ -42,22 +42,15 @@ header {
   margin-bottom: 14px;
 }
 
-.header-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-
 .brand {
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  width: 100%;
 }
 
 .brand h1 {
   font-family: var(--mono);
-  font-size: 1.12rem;
+  font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.3;
@@ -80,8 +73,9 @@ header {
 button,
 .btn {
   font-family: var(--mono);
-  font-size: 0.75rem;
-  padding: 7px 12px;
+  font-size: 0.76rem;
+  height: 36px;
+  padding: 0 13px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -92,6 +86,7 @@ button,
   align-items: center;
   justify-content: center;
   gap: 6px;
+  white-space: nowrap;
   transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
 }
 
@@ -113,8 +108,7 @@ button.primary:hover {
 }
 
 button.icon-btn {
-  width: 34px;
-  height: 34px;
+  width: 36px;
   padding: 0;
   font-size: 0.95rem;
   flex-shrink: 0;
@@ -169,19 +163,15 @@ button:disabled {
   letter-spacing: 0.05em;
 }
 
-.input-action button,
-.settings-buttons button {
-  height: 35px;
-}
-
 input {
   width: 100%;
+  height: 36px;
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--text);
   font-family: var(--mono);
   font-size: 0.8rem;
-  padding: 7px 10px;
+  padding: 0 11px;
   border-radius: 6px;
   outline: none;
 }
@@ -365,7 +355,7 @@ input:focus {
   margin-bottom: 6px;
 }
 
-/* Плитка фото в посте */
+/* Раскладка картинок как раньше, с корректными пропорциями */
 .photo-grid {
   margin-top: 12px;
   display: grid;
@@ -375,6 +365,10 @@ input:focus {
 
 .photo-grid.count-1 {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.photo-grid.count-3 .photo-tile:first-child {
+  grid-column: 1 / -1;
 }
 
 .photo-grid.count-5plus {
@@ -392,17 +386,22 @@ input:focus {
 }
 
 .photo-grid.count-1 .photo-tile {
-  max-height: 360px;
+  max-height: 420px;
 }
 
 .photo-grid.count-2 .photo-tile,
-.photo-grid.count-3 .photo-tile,
-.photo-grid.count-4 .photo-tile {
+.photo-grid.count-4 .photo-tile,
+.photo-grid.count-5plus .photo-tile {
   aspect-ratio: 4 / 3;
 }
 
-.photo-grid.count-5plus .photo-tile {
-  aspect-ratio: 1 / 1;
+.photo-grid.count-3 .photo-tile:first-child {
+  aspect-ratio: 16 / 9;
+  max-height: 300px;
+}
+
+.photo-grid.count-3 .photo-tile:not(:first-child) {
+  aspect-ratio: 4 / 3;
 }
 
 .att-photo {
@@ -413,7 +412,9 @@ input:focus {
 }
 
 .photo-grid.count-1 .att-photo {
-  max-height: 360px;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
   object-fit: contain;
   background: #0f0f11;
 }
@@ -475,7 +476,7 @@ input:focus {
 #loadMoreBtn {
   width: 100%;
   justify-content: center;
-  padding: 10px 14px;
+  height: 38px;
 }
 
 /* Лайтбокс для картинок */
