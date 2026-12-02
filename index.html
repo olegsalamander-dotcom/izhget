@@ -4,65 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#141416" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VK Lenta" />
   <title>VK Lenta — Быстрый просмотр</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c1c1f' stroke='%232e2e33' stroke-width='2'/%3E%3Crect x='14' y='16' width='36' height='6' rx='2' fill='%23e05a47'/%3E%3Crect x='14' y='29' width='36' height='6' rx='2' fill='%23ececef'/%3E%3Crect x='14' y='42' width='24' height='6' rx='2' fill='%238e8e98'/%3E%3C/svg%3E"
+  />
+  <link
+    rel="apple-touch-icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%231c1c1f'/%3E%3Crect x='36' y='44' width='108' height='16' rx='5' fill='%23e05a47'/%3E%3Crect x='36' y='82' width='108' height='16' rx='5' fill='%23ececef'/%3E%3Crect x='36' y='120' width='72' height='16' rx='5' fill='%238e8e98'/%3E%3C/svg%3E"
+  />
+  <link
+    rel="manifest"
+    href="data:application/manifest+json,%7B%22name%22%3A%22VK%20Lenta%22%2C%22short_name%22%3A%22VK%20Lenta%22%2C%22start_url%22%3A%22.%2F%22%2C%22scope%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23141416%22%2C%22theme_color%22%3A%22%23141416%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%25200%2520192%2520192%27%253E%253Crect%2520width%3D%27192%27%2520height%3D%27192%27%2520rx%3D%2742%27%2520fill%3D%27%25231c1c1f%27%2F%253E%253Crect%2520x%3D%2738%27%2520y%3D%2748%27%2520width%3D%27116%27%2520height%3D%2718%27%2520rx%3D%276%27%2520fill%3D%27%2523e05a47%27%2F%253E%253Crect%2520x%2D%2738%27%2520y%3D%2787%27%2520width%3D%27116%27%2520height%3D%2718%27%2520rx%3D%276%27%2520fill%3D%27%2523ececef%27%2F%253E%253Crect%2520x%3D%2738%27%2520y%3D%27126%27%2520width%3D%2776%27%2520height%3D%2718%27%2520rx%3D%276%27%2520fill%3D%27%25238e8e98%27%2F%253E%253C%2Fsvg%3E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%2C%22purpose%22%3A%22any%20maskable%22%7D%5D%7D"
+  />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-    rel="stylesheet"
-  />
-  <link rel="stylesheet" href="./styles.css" />
-  <script src="./app.js" defer></script>
-</head>
-<body>
-  <div class="container">
-    <header>
-      <div class="brand">
-        <h1 id="groupTitle">VK Feed Reader</h1>
-        <span id="groupSubtitle">Сводка последних записей</span>
-      </div>
-      <div class="header-actions">
-        <button id="refreshBtn" class="primary" type="button" title="Обновить ленту">↻ Обновить</button>
-        <a id="openVkBtn" class="btn" href="https://vk.ru/izhget" target="_blank" rel="noopener">Открыть в ВК ↗</a>
-        <button id="toggleSettingsBtn" type="button" title="Настройки токена">⚙</button>
-      </div>
-    </header>
-
-    <section class="controls" aria-label="Управление лентой">
-      <div class="input-row">
-        <div class="input-group">
-          <label for="domainInput">Ссылка или короткое имя паблика</label>
-          <input id="domainInput" type="text" placeholder="https://vk.ru/izhget" value="https://vk.ru/izhget" />
-        </div>
-        <div class="input-action">
-          <button id="loadBtn" type="button">Загрузить</button>
-        </div>
-      </div>
-
-      <div id="tokenBox" class="token-box">
-        <div class="input-group">
-          <label for="tokenInput">Сервисный ключ доступа ВК (хранится только в вашем браузере)</label>
-          <input id="tokenInput" type="password" placeholder="Вставьте сервисный токен из dev.vk.com..." />
-        </div>
-        <div class="token-actions">
-          <span class="hint">Токен никуда не отправляется, кроме официального api.vk.com.</span>
-          <button id="saveTokenBtn" type="button">Сохранить ключ</button>
-        </div>
-      </div>
-    </section>
-
-    <div id="errorBox" class="error-msg" role="alert" hidden></div>
-
-    <div class="status-bar">
-      <span id="statusText">Готов к загрузке</span>
-      <span id="lastUpdateText"></span>
-    </div>
-
-    <main id="feed" class="feed"></main>
-  </div>
-
-  <div id="lightbox" class="lightbox" aria-hidden="true">
-    <img id="lightboxImg" src="" alt="Увеличенное фото" />
-  </div>
-</body>
-</html>
