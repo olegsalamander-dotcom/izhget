@@ -38,13 +38,10 @@ const dom = {
   lightboxImg: document.getElementById('lightboxImg')
 };
 
-// Пересобираем шапку: верхняя строка (заголовок + значок ↻), нижняя строка (кнопки)
-const headerTop = document.createElement('div');
-headerTop.className = 'header-top';
-
-dom.refreshBtn.classList.add('primary', 'icon-btn');
-dom.refreshBtn.textContent = '↻';
-dom.refreshBtn.setAttribute('aria-label', 'Обновить ленту');
+// Убираем кнопку обновить, заголовок остаётся во всю ширину, кнопки в ряд одинаковой высоты
+if (dom.refreshBtn && dom.refreshBtn.parentNode) {
+  dom.refreshBtn.parentNode.removeChild(dom.refreshBtn);
+}
 
 dom.openVkBtn.textContent = 'В ВК ↗';
 dom.toggleSettingsBtn.classList.add('icon-btn');
@@ -59,15 +56,13 @@ textOnlyBtn.title = 'Скрыть изображения и показывать
 dom.headerActions.innerHTML = '';
 dom.headerActions.append(textOnlyBtn, dom.openVkBtn, dom.toggleSettingsBtn);
 
-headerTop.append(dom.brand, dom.refreshBtn);
 dom.header.innerHTML = '';
-dom.header.append(headerTop, dom.headerActions);
+dom.header.append(dom.brand, dom.headerActions);
 
 // Спойлер со всеми настройками
 const controlsSpoiler = document.querySelector('.controls');
 controlsSpoiler.setAttribute('aria-hidden', 'true');
 
-// Короткие подписи в настройках
 const domainLabel = controlsSpoiler.querySelector('label[for="domainInput"]');
 if (domainLabel) domainLabel.textContent = 'Паблик';
 
@@ -418,7 +413,6 @@ function applyFilterAndRender() {
 
 function setLoadingState(loading) {
   dom.loadBtn.disabled = loading;
-  dom.refreshBtn.disabled = loading;
   loadMoreBtn.disabled = loading;
   applyTagBtn.disabled = loading;
   clearTagBtn.disabled = loading;
@@ -592,7 +586,6 @@ dom.loadBtn.addEventListener('click', () => {
   loadFeed({ append: false });
 });
 
-dom.refreshBtn.addEventListener('click', () => loadFeed({ append: false }));
 loadMoreBtn.addEventListener('click', () => loadFeed({ append: true }));
 
 dom.domainInput.addEventListener('keydown', (e) => {
