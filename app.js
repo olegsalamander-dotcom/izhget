@@ -4,7 +4,9 @@ const API_VERSION = '5.199';
 
 const state = {
   domain: DEFAULT_DOMAIN,
-  posts: [],
+  tagFilter: '',
+  rawPosts: [],
+  visiblePosts: [],
   offset: 0,
   totalCount: null,
   newestTimestamp: 0,
@@ -32,7 +34,32 @@ const dom = {
   lightboxImg: document.getElementById('lightboxImg')
 };
 
-// Создаём блок с кнопкой "Загрузить ещё" после ленты
+// Добавляем поле фильтра по тегу прямо в блок настроек токена
+const tagRow = document.createElement('div');
+tagRow.className = 'settings-row';
+tagRow.innerHTML = `
+  <div class="input-group">
+    <label for="tagInput">Фильтр по тегу (например: #срочно@izhget или срочно)</label>
+    <input id="tagInput" type="text" placeholder="#срочно@izhget" />
+  </div>
+  <div class="settings-buttons">
+    <button id="applyTagBtn" type="button">Применить</button>
+    <button id="clearTagBtn" type="button">Сбросить</button>
+  </div>
+`;
+dom.tokenBox.insertBefore(tagRow, dom.tokenBox.firstElementChild);
+
+const tagInput = document.getElementById('tagInput');
+const applyTagBtn = document.getElementById('applyTagBtn');
+const clearTagBtn = document.getElementById('clearTagBtn');
+
+// Индикатор активного фильтра в строке статуса
+const activeFilterBadge = document.createElement('span');
+activeFilterBadge.className = 'filter-pill';
+activeFilterBadge.hidden = true;
+dom.statusText.insertAdjacentElement('afterend', activeFilterBadge);
+
+// Блок с кнопкой "Загрузить ещё" после ленты
 const loadMoreWrap = document.createElement('div');
 loadMoreWrap.className = 'load-more-wrap';
 loadMoreWrap.hidden = true;
@@ -43,6 +70,24 @@ loadMoreBtn.type = 'button';
 loadMoreBtn.textContent = `↓ Загрузить ещё ${POSTS_COUNT} постов`;
 loadMoreWrap.appendChild(loadMoreBtn);
 dom.feed.insertAdjacentElement('afterend', loadMoreWrap);
+
+// Нормализация тега для поиска
+function normalizeTag(raw) {
+  let clean = (raw || '').trim().toLowerCase();
+  if (!clean) return '';
+  if (!clean.startsWith('#')) clean = `#${clean}`;
+  return clean;
+}
+
+// Проверка поста по активному тегу
+function matchesTagFilter(post, tag) {
+  if (!tag) return true;
+  const mainText = (post.text || '').toLowerCase();
+  const repostText = (post.copy_history && post.copy_history[0] && post.copy_history[0].text)
+    ? post.copy_history[0].text.toLowerCase()
+    : '';
+  return mainText.includes(tag) || repostText.includes(tag);
+}
 
 // Извлечение короткого имени паблика из любой ссылки
 function parseDomain(raw) {
@@ -177,7 +222,16 @@ function formatTimeAgo(unixTime) {
   return 'только что';
 }
 
-// Отрисовка вложений (фото и ссылки)
+// Класс раскладки плитки в зависимости от числа фото
+function getPhotoGridClass(count) {
+  if (count <= 1) return 'count-1';
+  if (count === 2) return 'count-2';
+  if (count === 3) return 'count-3';
+  if (count === 4) return 'count-4';
+  return 'count-5plus';
+}
+
+// Отрисовка вложений (плитка фото и ссылки)
 function renderAttachments(attachments) {
   if (!attachments || !attachments.length) return '';
 
@@ -193,24 +247,30 @@ function renderAttachments(attachments) {
   let html = '';
 
   if (photos.length) {
-    const singleClass = photos.length === 1 ? 'single' : '';
-    html += `<div class="attachments ${singleClass}">`;
+    const gridClass = getPhotoGridClass(photos.length);
+    html += `<div class="photo-grid ${gridClass}">`;
     photos.forEach((url) => {
-      html += `<img class="att-photo" src="${url}" data-full-src="${url}" loading="lazy" alt="Вложение" />`;
+      html += `
+        <div class="photo-tile" data-full-src="${url}">
+          <img class="att-photo" src="${url}" loading="lazy" alt="Вложение" />
+        </div>
+      `;
     });
     html += '</div>';
   }
 
-  links.forEach((link) => {
-    html += `
-      <div class="attachments single">
+  if (links.length) {
+    html += '<div class="link-attachments">';
+    links.forEach((link) => {
+      html += `
         <a class="att-link" href="${link.url}" target="_blank" rel="noopener">
           ${link.title || link.url}
           <span>${link.caption || 'Внешняя ссылка'}</span>
         </a>
-      </div>
-    `;
-  });
+      `;
+    });
+    html += '</div>';
+  }
 
   return html;
 }
@@ -262,53 +322,71 @@ function renderPostCard(post) {
   `;
 }
 
+// Обновление бейджа фильтра
+function updateFilterBadge() {
+  if (state.tagFilter) {
+    activeFilterBadge.textContent = `тег: ${state.tagFilter}`;
+    activeFilterBadge.hidden = false;
+  } else {
+    activeFilterBadge.textContent = '';
+    activeFilterBadge.hidden = true;
+  }
+}
+
 // Обновление шапки и кнопки "Загрузить ещё"
 function updateHeaderAndLoadMore() {
-  if (state.groupName) {
-    dom.groupTitle.textContent = state.groupName;
-    dom.groupSubtitle.textContent = `vk.ru/${state.screenName || state.domain} • показано ${state.posts.length} записей`;
+  updateFilterBadge();
+
+  const label = state.groupName || state.domain;
+  const shownCount = state.visiblePosts.length;
+  const suffix = state.tagFilter
+    ? `совпадений: ${shownCount} из ${state.rawPosts.length} проверенных`
+    : `показано ${shownCount} записей`;
+
+  dom.groupTitle.textContent = label;
+  dom.groupSubtitle.textContent = `vk.ru/${state.screenName || state.domain} • ${suffix}`;
+
+  const hasMoreOnWall = state.totalCount === null
+    ? state.rawPosts.length > 0
+    : state.offset < state.totalCount;
+
+  loadMoreWrap.hidden = !hasMoreOnWall;
+  loadMoreBtn.textContent = state.tagFilter
+    ? `↓ Загрузить ещё ${POSTS_COUNT} постов для поиска ${state.tagFilter}`
+    : `↓ Загрузить ещё ${POSTS_COUNT} постов`;
+}
+
+// Пересчёт видимых постов по текущему фильтру
+function applyFilterAndRender() {
+  state.visiblePosts = state.rawPosts.filter((p) => matchesTagFilter(p, state.tagFilter));
+
+  if (!state.visiblePosts.length) {
+    const emptyText = state.tagFilter
+      ? `Среди загруженных записей (${state.rawPosts.length}) нет постов с тегом <b>${state.tagFilter}</b>. Нажмите «Загрузить ещё», чтобы поискать глубже.`
+      : 'В этом сообществе пока нет открытых записей.';
+    dom.feed.innerHTML = `<div class="post">${emptyText}</div>`;
   } else {
-    dom.groupTitle.textContent = state.domain;
-    dom.groupSubtitle.textContent = `vk.ru/${state.domain} • показано ${state.posts.length} записей`;
+    dom.feed.innerHTML = state.visiblePosts.map(renderPostCard).join('');
   }
 
-  const hasMore = state.totalCount === null
-    ? state.posts.length > 0
-    : state.posts.length < state.totalCount;
-
-  loadMoreWrap.hidden = !hasMore;
-  loadMoreBtn.textContent = `↓ Загрузить ещё ${POSTS_COUNT} постов`;
-}
-
-// Полная отрисовка (при первой загрузке или обновлении)
-function renderInitialFeed() {
-  if (!state.posts.length) {
-    dom.feed.innerHTML = '<div class="post">В этом сообществе пока нет открытых записей.</div>';
-    loadMoreWrap.hidden = true;
-    return;
-  }
-
-  dom.feed.innerHTML = state.posts.map(renderPostCard).join('');
   updateHeaderAndLoadMore();
-}
-
-// Добавление новых постов в конец ленты
-function appendPostsToFeed(newPosts) {
-  if (!newPosts.length) return;
-  dom.feed.insertAdjacentHTML('beforeend', newPosts.map(renderPostCard).join(''));
-  updateHeaderAndLoadMore();
+  dom.statusText.textContent = state.tagFilter
+    ? `Найдено постов: ${state.visiblePosts.length}`
+    : `Показано постов: ${state.visiblePosts.length}`;
 }
 
 function setLoadingState(loading) {
   dom.loadBtn.disabled = loading;
   dom.refreshBtn.disabled = loading;
   loadMoreBtn.disabled = loading;
+  applyTagBtn.disabled = loading;
+  clearTagBtn.disabled = loading;
   if (loading) {
     loadMoreBtn.textContent = 'Загрузка...';
   }
 }
 
-// Основная функция загрузки (append = false сбрасывает ленту, append = true догружает)
+// Основная функция загрузки
 async function loadFeed({ append = false } = {}) {
   dom.errorBox.hidden = true;
   dom.errorBox.textContent = '';
@@ -328,7 +406,8 @@ async function loadFeed({ append = false } = {}) {
 
   if (!append || state.domain !== domain) {
     state.domain = domain;
-    state.posts = [];
+    state.rawPosts = [];
+    state.visiblePosts = [];
     state.offset = 0;
     state.totalCount = null;
     state.newestTimestamp = 0;
@@ -360,31 +439,27 @@ async function loadFeed({ append = false } = {}) {
       state.totalCount = response.count;
     }
 
-    const existingIds = new Set(state.posts.map((p) => p.id));
+    const existingIds = new Set(state.rawPosts.map((p) => p.id));
     const uniqueNewItems = items.filter((p) => !existingIds.has(p.id));
 
     state.offset += items.length;
-    state.posts = append ? [...state.posts, ...uniqueNewItems] : items;
+    state.rawPosts = append ? [...state.rawPosts, ...uniqueNewItems] : items;
 
-    if (state.posts.length) {
-      state.newestTimestamp = Math.max(...state.posts.map((p) => p.date));
-      const maxPostId = state.posts.reduce((max, p) => Math.max(max, p.id), 0);
+    if (state.rawPosts.length) {
+      state.newestTimestamp = Math.max(...state.rawPosts.map((p) => p.date));
+      const maxPostId = state.rawPosts.reduce((max, p) => Math.max(max, p.id), 0);
       if (maxPostId > state.lastSeenId) {
         localStorage.setItem(`vk_last_seen_${domain}`, String(maxPostId));
         state.lastSeenId = maxPostId;
       }
     }
 
-    if (append) {
-      appendPostsToFeed(uniqueNewItems);
-      if (!uniqueNewItems.length) {
-        loadMoreWrap.hidden = true;
-      }
-    } else {
-      renderInitialFeed();
+    applyFilterAndRender();
+
+    if (append && !uniqueNewItems.length) {
+      loadMoreWrap.hidden = true;
     }
 
-    dom.statusText.textContent = `Показано постов: ${state.posts.length}`;
     dom.lastUpdateText.textContent = 'Обновлено в ' + new Date().toLocaleTimeString('ru-RU', {
       hour: '2-digit',
       minute: '2-digit',
@@ -404,11 +479,12 @@ function showError(msg) {
   dom.errorBox.hidden = false;
 }
 
-// Лайтбокс по клику на фото внутри ленты
+// Лайтбокс по клику на плитку фото
 dom.feed.addEventListener('click', (e) => {
-  const img = e.target.closest('.att-photo');
-  if (!img) return;
-  const fullSrc = img.dataset.fullSrc || img.src;
+  const tile = e.target.closest('.photo-tile');
+  if (!tile) return;
+  const fullSrc = tile.dataset.fullSrc;
+  if (!fullSrc) return;
   dom.lightboxImg.src = fullSrc;
   dom.lightbox.classList.add('active');
   dom.lightbox.setAttribute('aria-hidden', 'false');
@@ -428,7 +504,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// События кнопок
+// События настроек и фильтра по тегу
 dom.toggleSettingsBtn.addEventListener('click', () => {
   dom.tokenBox.classList.toggle('open');
 });
@@ -440,6 +516,27 @@ dom.saveTokenBtn.addEventListener('click', () => {
     dom.tokenBox.classList.remove('open');
     loadFeed({ append: false });
   }
+});
+
+function applyTagFilter() {
+  const normalized = normalizeTag(tagInput.value);
+  tagInput.value = normalized;
+  state.tagFilter = normalized;
+  localStorage.setItem(`vk_tag_filter_${state.domain}`, normalized);
+  applyFilterAndRender();
+}
+
+applyTagBtn.addEventListener('click', applyTagFilter);
+
+clearTagBtn.addEventListener('click', () => {
+  tagInput.value = '';
+  state.tagFilter = '';
+  localStorage.removeItem(`vk_tag_filter_${state.domain}`);
+  applyFilterAndRender();
+});
+
+tagInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') applyTagFilter();
 });
 
 dom.loadBtn.addEventListener('click', () => loadFeed({ append: false }));
@@ -454,11 +551,15 @@ dom.domainInput.addEventListener('keydown', (e) => {
 (function init() {
   const savedDomain = localStorage.getItem('vk_saved_domain') || DEFAULT_DOMAIN;
   const savedToken = localStorage.getItem('vk_service_token') || '';
+  const savedTag = localStorage.getItem(`vk_tag_filter_${savedDomain}`) || '';
 
   state.domain = savedDomain;
+  state.tagFilter = savedTag;
   dom.domainInput.value = `https://vk.ru/${savedDomain}`;
   dom.tokenInput.value = savedToken;
+  tagInput.value = savedTag;
   updateVkButton(savedDomain);
+  updateFilterBadge();
 
   if (!savedToken) {
     dom.tokenBox.classList.add('open');
