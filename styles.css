@@ -164,12 +164,32 @@ input:focus {
   display: none;
   padding-top: 10px;
   border-top: 1px dashed var(--border);
+  gap: 10px;
 }
 
 .token-box.open {
   display: flex;
   flex-direction: column;
+}
+
+.settings-row {
+  display: flex;
   gap: 8px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.settings-row .input-group {
+  min-width: 220px;
+}
+
+.settings-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.settings-buttons button {
+  height: 36px;
 }
 
 .token-actions {
@@ -195,6 +215,17 @@ input:focus {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: #ff9c8e;
+  font-size: 0.7rem;
 }
 
 .error-msg {
@@ -316,26 +347,75 @@ input:focus {
   margin-bottom: 6px;
 }
 
-/* Галерея фото в посте */
-.attachments {
+/* Плитка фото в посте */
+.photo-grid {
   margin-top: 12px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.attachments.single {
+.photo-grid.count-1 {
   grid-template-columns: 1fr;
+}
+
+.photo-grid.count-3 .photo-tile:first-child {
+  grid-column: 1 / -1;
+}
+
+.photo-grid.count-5plus {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.photo-tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #111;
+  cursor: zoom-in;
+}
+
+.photo-grid.count-1 .photo-tile {
+  aspect-ratio: auto;
+  max-height: 360px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.photo-grid.count-2 .photo-tile,
+.photo-grid.count-4 .photo-tile {
+  aspect-ratio: 4 / 3;
+}
+
+.photo-grid.count-3 .photo-tile:first-child {
+  aspect-ratio: 16 / 9;
+  max-height: 300px;
+}
+
+.photo-grid.count-3 .photo-tile:not(:first-child) {
+  aspect-ratio: 4 / 3;
+}
+
+.photo-grid.count-5plus .photo-tile {
+  aspect-ratio: 1 / 1;
 }
 
 .att-photo {
   width: 100%;
-  max-height: 340px;
+  height: 100%;
+  max-height: 360px;
   object-fit: cover;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  cursor: zoom-in;
-  background: #111;
+  display: block;
+}
+
+/* Вложения-ссылки */
+.link-attachments {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .att-link {
@@ -418,6 +498,10 @@ input:focus {
   .input-row {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .photo-grid.count-5plus {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .post {
