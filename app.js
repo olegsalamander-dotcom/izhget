@@ -27,7 +27,6 @@ const dom = {
   toggleSettingsBtn: document.getElementById('toggleSettingsBtn'),
   saveTokenBtn: document.getElementById('saveTokenBtn'),
   loadBtn: document.getElementById('loadBtn'),
-  refreshBtn: document.getElementById('refreshBtn'),
   openVkBtn: document.getElementById('openVkBtn'),
   headerActions: document.querySelector('.header-actions'),
   errorBox: document.getElementById('errorBox'),
@@ -38,11 +37,7 @@ const dom = {
   lightboxImg: document.getElementById('lightboxImg')
 };
 
-// Убираем кнопку обновить, заголовок остаётся во всю ширину, кнопки в ряд одинаковой высоты
-if (dom.refreshBtn && dom.refreshBtn.parentNode) {
-  dom.refreshBtn.parentNode.removeChild(dom.refreshBtn);
-}
-
+// Настраиваем кнопки шапки
 dom.openVkBtn.textContent = 'В ВК ↗';
 dom.toggleSettingsBtn.classList.add('icon-btn');
 dom.toggleSettingsBtn.setAttribute('aria-label', 'Настройки');
@@ -53,24 +48,15 @@ textOnlyBtn.type = 'button';
 textOnlyBtn.textContent = 'Только текст';
 textOnlyBtn.title = 'Скрыть изображения и показывать только текст постов';
 
-dom.headerActions.innerHTML = '';
-dom.headerActions.append(textOnlyBtn, dom.openVkBtn, dom.toggleSettingsBtn);
-
-dom.header.innerHTML = '';
-dom.header.append(dom.brand, dom.headerActions);
+if (dom.headerActions && dom.openVkBtn) {
+  dom.headerActions.insertBefore(textOnlyBtn, dom.openVkBtn);
+}
 
 // Спойлер со всеми настройками
 const controlsSpoiler = document.querySelector('.controls');
-controlsSpoiler.setAttribute('aria-hidden', 'true');
-
-const domainLabel = controlsSpoiler.querySelector('label[for="domainInput"]');
-if (domainLabel) domainLabel.textContent = 'Паблик';
-
-const tokenLabel = controlsSpoiler.querySelector('label[for="tokenInput"]');
-if (tokenLabel) tokenLabel.textContent = 'Ключ ВК';
-
-const tokenHint = controlsSpoiler.querySelector('.hint');
-if (tokenHint) tokenHint.textContent = 'Сохраняется только в браузере';
+if (controlsSpoiler) {
+  controlsSpoiler.setAttribute('aria-hidden', 'true');
+}
 
 // Строка фильтра по тегу
 const tagRow = document.createElement('div');
@@ -85,7 +71,9 @@ tagRow.innerHTML = `
     <button id="clearTagBtn" type="button">Сбросить</button>
   </div>
 `;
-dom.tokenBox.insertBefore(tagRow, dom.tokenBox.firstElementChild);
+if (dom.tokenBox) {
+  dom.tokenBox.insertBefore(tagRow, dom.tokenBox.firstElementChild);
+}
 
 const tagInput = document.getElementById('tagInput');
 const applyTagBtn = document.getElementById('applyTagBtn');
@@ -95,7 +83,9 @@ const clearTagBtn = document.getElementById('clearTagBtn');
 const activeFilterBadge = document.createElement('span');
 activeFilterBadge.className = 'filter-pill';
 activeFilterBadge.hidden = true;
-dom.statusText.insertAdjacentElement('afterend', activeFilterBadge);
+if (dom.statusText) {
+  dom.statusText.insertAdjacentElement('afterend', activeFilterBadge);
+}
 
 // Блок с кнопкой "Загрузить ещё" после ленты
 const loadMoreWrap = document.createElement('div');
@@ -107,9 +97,12 @@ loadMoreBtn.id = 'loadMoreBtn';
 loadMoreBtn.type = 'button';
 loadMoreBtn.textContent = `↓ Ещё ${POSTS_COUNT}`;
 loadMoreWrap.appendChild(loadMoreBtn);
-dom.feed.insertAdjacentElement('afterend', loadMoreWrap);
+if (dom.feed) {
+  dom.feed.insertAdjacentElement('afterend', loadMoreWrap);
+}
 
 function setSettingsOpen(open) {
+  if (!controlsSpoiler) return;
   controlsSpoiler.classList.toggle('open', open);
   controlsSpoiler.setAttribute('aria-hidden', String(!open));
   dom.toggleSettingsBtn.classList.toggle('active-toggle', open);
@@ -206,7 +199,7 @@ function formatPostText(text) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
-  escaped = escaped.replace(/\[(club\vert{}public\vert{}event\vert{}id)(\d+)\Vert{}([^\]]+)\]/g, (_, type, id, label) => {
+  escaped = escaped.replace(/\[(club|public|event|id)(\d+)\|([^\]]+)\]/g, (_, type, id, label) => {
     const prefix = type === 'id' ? 'id' : 'club';
     return `<a href="https://vk.ru/${prefix}${id}" target="_blank" rel="noopener">${label}</a>`;
   });
@@ -411,8 +404,8 @@ function applyFilterAndRender() {
 function setLoadingState(loading) {
   dom.loadBtn.disabled = loading;
   loadMoreBtn.disabled = loading;
-  applyTagBtn.disabled = loading;
-  clearTagBtn.disabled = loading;
+  if (applyTagBtn) applyTagBtn.disabled = loading;
+  if (clearTagBtn) clearTagBtn.disabled = loading;
   if (loading) {
     loadMoreBtn.textContent = 'Загрузка...';
   }
@@ -442,4 +435,180 @@ async function loadFeed({ append = false } = {}) {
     state.offset = 0;
     state.totalCount = null;
     state.newestTimestamp = 0;
-    state.
+    state.lastSeenId = Number(localStorage.getItem(`vk_last_seen_${domain}`) || 0);
+    append = false;
+  }
+
+  setLoadingState(true);
+  dom.statusText.textContent = append
+    ? `Догрузка ${domain}...`
+    : `Загрузка ${domain}...`;
+
+  try {
+    const response = await callVkApi('wall.get', {
+      domain,
+      count: POSTS_COUNT,
+      offset: state.offset,
+      extended: 1,
+      access_token: token
+    });
+
+    const items = response.items || [];
+    const groupInfo = (response.groups || [])[0];
+    if (groupInfo) {
+      state.groupName = groupInfo.name;
+      state.screenName = groupInfo.screen_name;
+    }
+    if (typeof response.count === 'number') {
+      state.totalCount = response.count;
+    }
+
+    const existingIds = new Set(state.rawPosts.map((p) => p.id));
+    const uniqueNewItems = items.filter((p) => !existingIds.has(p.id));
+
+    state.offset += items.length;
+    state.rawPosts = append ? [...state.rawPosts, ...uniqueNewItems] : items;
+
+    if (state.rawPosts.length) {
+      state.newestTimestamp = Math.max(...state.rawPosts.map((p) => p.date));
+      const maxPostId = state.rawPosts.reduce((max, p) => Math.max(max, p.id), 0);
+      if (maxPostId > state.lastSeenId) {
+        localStorage.setItem(`vk_last_seen_${domain}`, String(maxPostId));
+        state.lastSeenId = maxPostId;
+      }
+    }
+
+    applyFilterAndRender();
+
+    if (append && !uniqueNewItems.length) {
+      loadMoreWrap.hidden = true;
+    }
+
+    dom.lastUpdateText.textContent = 'Обновлено в ' + new Date().toLocaleTimeString('ru-RU', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+  } catch (err) {
+    showError(err.message);
+    dom.statusText.textContent = 'Ошибка загрузки';
+    updateHeaderAndLoadMore();
+  } finally {
+    setLoadingState(false);
+  }
+}
+
+function showError(msg) {
+  dom.errorBox.textContent = msg;
+  dom.errorBox.hidden = false;
+}
+
+dom.feed.addEventListener('click', (e) => {
+  const tile = e.target.closest('.photo-tile');
+  if (!tile) return;
+  const fullSrc = tile.dataset.fullSrc;
+  if (!fullSrc) return;
+  dom.lightboxImg.src = fullSrc;
+  dom.lightbox.classList.add('active');
+  dom.lightbox.setAttribute('aria-hidden', 'false');
+});
+
+function closeLightbox() {
+  dom.lightbox.classList.remove('active');
+  dom.lightbox.setAttribute('aria-hidden', 'true');
+  dom.lightboxImg.src = '';
+}
+
+dom.lightbox.addEventListener('click', closeLightbox);
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && dom.lightbox.classList.contains('active')) {
+    closeLightbox();
+  }
+});
+
+textOnlyBtn.addEventListener('click', () => {
+  state.textOnly = !state.textOnly;
+  localStorage.setItem('vk_text_only', state.textOnly ? '1' : '0');
+  syncTextOnlyButton();
+  if (state.rawPosts.length) {
+    applyFilterAndRender();
+  }
+});
+
+dom.toggleSettingsBtn.addEventListener('click', () => {
+  const isOpen = controlsSpoiler && controlsSpoiler.classList.contains('open');
+  setSettingsOpen(!isOpen);
+});
+
+dom.saveTokenBtn.addEventListener('click', () => {
+  const val = dom.tokenInput.value.trim();
+  if (val) {
+    localStorage.setItem('vk_service_token', val);
+    setSettingsOpen(false);
+    loadFeed({ append: false });
+  }
+});
+
+function applyTagFilter() {
+  if (!tagInput) return;
+  const normalized = normalizeTag(tagInput.value);
+  tagInput.value = normalized;
+  state.tagFilter = normalized;
+  localStorage.setItem(`vk_tag_filter_${state.domain}`, normalized);
+  applyFilterAndRender();
+}
+
+if (applyTagBtn) applyTagBtn.addEventListener('click', applyTagFilter);
+if (clearTagBtn) {
+  clearTagBtn.addEventListener('click', () => {
+    if (tagInput) tagInput.value = '';
+    state.tagFilter = '';
+    localStorage.removeItem(`vk_tag_filter_${state.domain}`);
+    applyFilterAndRender();
+  });
+}
+if (tagInput) {
+  tagInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') applyTagFilter();
+  });
+}
+
+dom.loadBtn.addEventListener('click', () => {
+  setSettingsOpen(false);
+  loadFeed({ append: false });
+});
+
+loadMoreBtn.addEventListener('click', () => loadFeed({ append: true }));
+
+dom.domainInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    setSettingsOpen(false);
+    loadFeed({ append: false });
+  }
+});
+
+(function init() {
+  const savedDomain = localStorage.getItem('vk_saved_domain') || DEFAULT_DOMAIN;
+  const savedToken = localStorage.getItem('vk_service_token') || '';
+  const savedTag = localStorage.getItem(`vk_tag_filter_${savedDomain}`) || '';
+  const savedTextOnly = localStorage.getItem('vk_text_only') === '1';
+
+  state.domain = savedDomain;
+  state.tagFilter = savedTag;
+  state.textOnly = savedTextOnly;
+
+  dom.domainInput.value = `https://vk.ru/${savedDomain}`;
+  dom.tokenInput.value = savedToken;
+  if (tagInput) tagInput.value = savedTag;
+  updateVkButton(savedDomain);
+  updateFilterBadge();
+  syncTextOnlyButton();
+
+  if (!savedToken) {
+    setSettingsOpen(true);
+  } else {
+    setSettingsOpen(false);
+    loadFeed({ append: false });
+  }
+})();
