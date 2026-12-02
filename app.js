@@ -13,12 +13,14 @@ const state = {
   newestTimestamp: 0,
   lastSeenId: 0,
   groupName: '',
-  screenName: ''
+  screenName: '',
+  groupPhoto: ''
 };
 
 const dom = {
   groupTitle: document.getElementById('groupTitle'),
   groupSubtitle: document.getElementById('groupSubtitle'),
+  groupAvatar: document.getElementById('groupAvatar'),
   textOnlyBtn: document.getElementById('textOnlyBtn'),
   openVkBtn: document.getElementById('openVkBtn'),
   toggleSettingsBtn: document.getElementById('toggleSettingsBtn'),
@@ -41,7 +43,6 @@ const dom = {
   lightboxImg: document.getElementById('lightboxImg')
 };
 
-// Подключаем PWA-манифест через Blob URL (без ошибок кодирования в HTML)
 function setupPwaManifest() {
   try {
     const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#1c1c1f"/><rect x="38" y="48" width="116" height="18" rx="6" fill="#e05a47"/><rect x="38" y="87" width="116" height="18" rx="6" fill="#ececef"/><rect x="38" y="126" width="76" height="18" rx="6" fill="#8e8e98"/></svg>`;
@@ -73,7 +74,18 @@ function setupPwaManifest() {
     link.href = manifestUrl;
     document.head.appendChild(link);
   } catch (_) {
-    // Игнорируем, если браузер ограничивает blob-манифест
+    // Игнорируем ограничения браузера
+  }
+}
+
+function syncGroupAvatar() {
+  if (!state.textOnly && state.groupPhoto) {
+    dom.groupAvatar.src = state.groupPhoto;
+    dom.groupAvatar.alt = state.groupName || state.domain;
+    dom.groupAvatar.hidden = false;
+  } else {
+    dom.groupAvatar.hidden = true;
+    dom.groupAvatar.removeAttribute('src');
   }
 }
 
@@ -85,6 +97,7 @@ function setSettingsOpen(open) {
 function syncTextOnlyButton() {
   dom.textOnlyBtn.classList.toggle('active-toggle', state.textOnly);
   dom.textOnlyBtn.setAttribute('aria-pressed', String(state.textOnly));
+  syncGroupAvatar();
 }
 
 function normalizeTag(raw) {
@@ -344,11 +357,9 @@ function updateFilterBadge() {
 function updateHeaderAndLoadMore() {
   updateFilterBadge();
 
-  const label = state.groupName || state.domain;
-  const shownCount = state.visiblePosts.length;
-
-  dom.groupTitle.textContent = label;
-  dom.groupSubtitle.textContent = `vk.ru/${state.screenName || state.domain} • показано ${shownCount}`;
+  dom.groupTitle.textContent = state.groupName || state.domain;
+  dom.groupSubtitle.textContent = `vk.ru/${state.screenName || state.domain}`;
+  syncGroupAvatar();
 
   const hasMoreOnWall =
     state.totalCount === null ? state.rawPosts.length > 0 : state.offset < state.totalCount;
@@ -364,7 +375,7 @@ function applyFilterAndRender() {
 
   if (!state.visiblePosts.length) {
     const emptyText = state.tagFilter
-      ? `Среди проверенных записей (${state.rawPosts.length}) нет постов с тегом <b>${state.tagFilter}</b>. Нажмите «Ещё», чтобы поискать глубже.`
+      ? `Среди проверенных записей нет постов с тегом <b>${state.tagFilter}</b>. Нажмите «Ещё», чтобы поискать глубже.`
       : 'В этом сообществе пока нет открытых записей.';
     dom.feed.innerHTML = `<div class="post">${emptyText}</div>`;
   } else {
@@ -372,9 +383,7 @@ function applyFilterAndRender() {
   }
 
   updateHeaderAndLoadMore();
-  dom.statusText.textContent = state.tagFilter
-    ? `Найдено: ${state.visiblePosts.length}`
-    : `Показано: ${state.visiblePosts.length}`;
+  dom.statusText.textContent = 'Лента актуальна';
 }
 
 function setLoadingState(loading) {
@@ -432,6 +441,7 @@ async function loadFeed({ append = false } = {}) {
     if (groupInfo) {
       state.groupName = groupInfo.name;
       state.screenName = groupInfo.screen_name;
+      state.groupPhoto = groupInfo.photo_200 || groupInfo.photo_100 || groupInfo.photo_50 || '';
     }
     if (typeof response.count === 'number') {
       state.totalCount = response.count;
