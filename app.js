@@ -5,6 +5,7 @@ const API_VERSION = '5.199';
 const state = {
   domain: DEFAULT_DOMAIN,
   tagFilter: '',
+  textOnly: false,
   rawPosts: [],
   visiblePosts: [],
   offset: 0,
@@ -34,7 +35,19 @@ const dom = {
   lightboxImg: document.getElementById('lightboxImg')
 };
 
-// Добавляем поле фильтра по тегу прямо в блок настроек токена
+// Спойлер со всеми настройками (включая поле ссылки на паблик)
+const controlsSpoiler = document.querySelector('.controls');
+controlsSpoiler.setAttribute('aria-hidden', 'true');
+
+// Кнопка переключения режима "Только текст" в шапке
+const textOnlyBtn = document.createElement('button');
+textOnlyBtn.id = 'textOnlyBtn';
+textOnlyBtn.type = 'button';
+textOnlyBtn.textContent = 'Только текст';
+textOnlyBtn.title = 'Скрыть изображения и показывать только текст постов';
+dom.refreshBtn.insertAdjacentElement('afterend', textOnlyBtn);
+
+// Добавляем поле фильтра по тегу в блок настроек
 const tagRow = document.createElement('div');
 tagRow.className = 'settings-row';
 tagRow.innerHTML = `
@@ -70,6 +83,20 @@ loadMoreBtn.type = 'button';
 loadMoreBtn.textContent = `↓ Загрузить ещё ${POSTS_COUNT} постов`;
 loadMoreWrap.appendChild(loadMoreBtn);
 dom.feed.insertAdjacentElement('afterend', loadMoreWrap);
+
+// Управление спойлером настроек
+function setSettingsOpen(open) {
+  controlsSpoiler.classList.toggle('open', open);
+  controlsSpoiler.setAttribute('aria-hidden', String(!open));
+  dom.toggleSettingsBtn.classList.toggle('active-toggle', open);
+}
+
+// Обновление состояния кнопки "Только текст"
+function syncTextOnlyButton() {
+  textOnlyBtn.classList.toggle('active-toggle', state.textOnly);
+  textOnlyBtn.setAttribute('aria-pressed', String(state.textOnly));
+  textOnlyBtn.textContent = state.textOnly ? 'Только текст: ВКЛ' : 'Только текст';
+}
 
 // Нормализация тега для поиска
 function normalizeTag(raw) {
@@ -231,14 +258,16 @@ function getPhotoGridClass(count) {
   return 'count-5plus';
 }
 
-// Отрисовка вложений (плитка фото и ссылки)
+// Отрисовка вложений (в режиме "только текст" картинки скрываются)
 function renderAttachments(attachments) {
   if (!attachments || !attachments.length) return '';
 
-  const photos = attachments
-    .filter((a) => a.type === 'photo')
-    .map((a) => getBestPhotoUrl(a.photo))
-    .filter(Boolean);
+  const photos = state.textOnly
+    ? []
+    : attachments
+        .filter((a) => a.type === 'photo')
+        .map((a) => getBestPhotoUrl(a.photo))
+        .filter(Boolean);
 
   const links = attachments
     .filter((a) => a.type === 'link')
@@ -292,7 +321,7 @@ function renderPostCard(post) {
     repostHtml = `
       <div class="repost">
         <div class="repost-header">↳ Репост от ${formatDate(orig.date)} (${formatTimeAgo(orig.date)})</div>
-        <div class="post-text">${formatPostText(orig.text)}</div>
+        ${orig.text ? `<div class="post-text">${formatPostText(orig.text)}</div>` : ''}
         ${renderAttachments(orig.attachments)}
       </div>
     `;
@@ -356,7 +385,7 @@ function updateHeaderAndLoadMore() {
     : `↓ Загрузить ещё ${POSTS_COUNT} постов`;
 }
 
-// Пересчёт видимых постов по текущему фильтру
+// Пересчёт видимых постов по текущему фильтру и режиму "только текст"
 function applyFilterAndRender() {
   state.visiblePosts = state.rawPosts.filter((p) => matchesTagFilter(p, state.tagFilter));
 
@@ -398,7 +427,7 @@ async function loadFeed({ append = false } = {}) {
 
   const token = localStorage.getItem('vk_service_token') || dom.tokenInput.value.trim();
   if (!token) {
-    dom.tokenBox.classList.add('open');
+    setSettingsOpen(true);
     dom.statusText.textContent = 'Требуется сервисный ключ ВК';
     showError('Укажите сервисный ключ доступа ВК в настройках выше и нажмите «Сохранить ключ».');
     return;
@@ -504,16 +533,26 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// События настроек и фильтра по тегу
+// События переключателей и настроек
+textOnlyBtn.addEventListener('click', () => {
+  state.textOnly = !state.textOnly;
+  localStorage.setItem('vk_text_only', state.textOnly ? '1' : '0');
+  syncTextOnlyButton();
+  if (state.rawPosts.length) {
+    applyFilterAndRender();
+  }
+});
+
 dom.toggleSettingsBtn.addEventListener('click', () => {
-  dom.tokenBox.classList.toggle('open');
+  const isOpen = controlsSpoiler.classList.contains('open');
+  setSettingsOpen(!isOpen);
 });
 
 dom.saveTokenBtn.addEventListener('click', () => {
   const val = dom.tokenInput.value.trim();
   if (val) {
     localStorage.setItem('vk_service_token', val);
-    dom.tokenBox.classList.remove('open');
+    setSettingsOpen(false);
     loadFeed({ append: false });
   }
 });
@@ -539,12 +578,19 @@ tagInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') applyTagFilter();
 });
 
-dom.loadBtn.addEventListener('click', () => loadFeed({ append: false }));
+dom.loadBtn.addEventListener('click', () => {
+  setSettingsOpen(false);
+  loadFeed({ append: false });
+});
+
 dom.refreshBtn.addEventListener('click', () => loadFeed({ append: false }));
 loadMoreBtn.addEventListener('click', () => loadFeed({ append: true }));
 
 dom.domainInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') loadFeed({ append: false });
+  if (e.key === 'Enter') {
+    setSettingsOpen(false);
+    loadFeed({ append: false });
+  }
 });
 
 // Инициализация при открытии страницы
@@ -552,18 +598,23 @@ dom.domainInput.addEventListener('keydown', (e) => {
   const savedDomain = localStorage.getItem('vk_saved_domain') || DEFAULT_DOMAIN;
   const savedToken = localStorage.getItem('vk_service_token') || '';
   const savedTag = localStorage.getItem(`vk_tag_filter_${savedDomain}`) || '';
+  const savedTextOnly = localStorage.getItem('vk_text_only') === '1';
 
   state.domain = savedDomain;
   state.tagFilter = savedTag;
+  state.textOnly = savedTextOnly;
+
   dom.domainInput.value = `https://vk.ru/${savedDomain}`;
   dom.tokenInput.value = savedToken;
   tagInput.value = savedTag;
   updateVkButton(savedDomain);
   updateFilterBadge();
+  syncTextOnlyButton();
 
   if (!savedToken) {
-    dom.tokenBox.classList.add('open');
+    setSettingsOpen(true);
   } else {
+    setSettingsOpen(false);
     loadFeed({ append: false });
   }
 })();
