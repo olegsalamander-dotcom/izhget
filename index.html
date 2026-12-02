@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#141416" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="VK Lenta" />
@@ -19,8 +20,24 @@
   />
   <link
     rel="manifest"
-    href="data:application/manifest+json,%7B%22name%22%3A%22VK%20Lenta%22%2C%22short_name%22%3A%22VK%20Lenta%22%2C%22start_url%22%3A%22.%2F%22%2C%22scope%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23141416%22%2C%22theme_color%22%3A%22%23141416%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%25200%2520192%2520192%27%253E%253Crect%2520width%3D%27192%27%2520height%3D%27192%27%2520rx%3D%2742%27%2520fill%3D%27%25231c1c1f%27%2F%253E%253Crect%2520x%3D%2738%27%2520y%3D%2748%27%2520width%3D%27116%27%2520height%3D%2718%27%2520rx%3D%276%27%2520fill%3D%27%2523e05a47%27%2F%253E%253Crect%2520x%2D%2738%27%2520y%3D%2787%27%2520width%3D%27116%27%2520height%3D%2718%27%2520rx%3D%276%27%2520fill%3D%27%2523ececef%27%2F%253E%253Crect%2520x%3D%2738%27%2520y%3D%27126%27%2520width%3D%2776%27%2520height%3D%2718%27%2520rx%3D%276%27%2520fill%3D%27%25238e8e98%27%2F%253E%253C%2Fsvg%3E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%2C%22purpose%22%3A%22any%20maskable%22%7D%5D%7D"
+    href="data:application/manifest+json,%7B%22name%22%3A%22VK%20Lenta%22%2C%22short_name%22%3A%22VK%20Lenta%22%2C%22start_url%22%3A%22.%2F%22%2C%22scope%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23141416%22%2C%22theme_color%22%3A%22%23141416%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%25200%2520192%2520192%27%253E%253Crect%2520width%3D%27192%27%2520height%3D%27192%27%2520rx%3D%2742%27%2520fill%3D%27%25231c1c1f%27%2F%253E%253Crect%2520x%3D%2738%27%2520y%3D%2748%27%2520width%3D%27116%27%2520height%3D%2718%27%2520rx%3D%276%27%2520fill%3D%27%2523e05a47%27%2F%253E%253Crect%2520x%3D%2738%27%2520y%3D%2787%27%2520width%3D%27116%27%2520height%3D%2718%27%2520rx%3D%276%27%2520fill%3D%27%2523ececef%27%2F%253E%253Crect%2520x%3D%2738%27%2520y%3D%27126%27%2520width%3D%2776%27%2520height%3D%2718%27%2520rx%3D%276%27%2520fill%3D%27%25238e8e98%27%2F%253E%253C%2Fsvg%3E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%2C%22purpose%22%3A%22any%20maskable%22%7D%5D%7D"
   />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1 id="groupTitle">VK Feed Reader</h1>
+        <span id="groupSubtitle">Сводка последних записей</span>
+      </div>
+      <div class="header-actions">
+        <a id="openVkBtn" class="btn" href="https://vk.ru/izhget" target="_blank" rel="noopener">В ВК ↗</a>
+        <button id="toggleSettingsBtn" type="button" title
