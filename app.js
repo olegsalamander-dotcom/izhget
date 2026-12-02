@@ -118,7 +118,7 @@ function getBestPhotoUrl(photo) {
   return photo.sizes[photo.sizes.length - 1]?.url || null;
 }
 
-// Форматирование даты
+// Форматирование точной даты
 function formatDate(unixTime) {
   const date = new Date(unixTime * 1000);
   return date.toLocaleString('ru-RU', {
@@ -127,6 +127,31 @@ function formatDate(unixTime) {
     hour: '2-digit',
     minute: '2-digit'
   });
+}
+
+// Счётчик времени назад от текущего момента
+function formatTimeAgo(unixTime) {
+  const diffSec = Math.max(0, Math.floor(Date.now() / 1000) - unixTime);
+  const totalMinutes = Math.floor(diffSec / 60);
+  const totalHours = Math.floor(totalMinutes / 60);
+
+  if (totalHours >= 24) {
+    const days = Math.floor(totalHours / 24);
+    return `${days} дн. назад`;
+  }
+
+  if (totalHours >= 1) {
+    const minutes = totalMinutes % 60;
+    return minutes > 0
+      ? `${totalHours} ч. ${minutes} мин. назад`
+      : `${totalHours} ч. назад`;
+  }
+
+  if (totalMinutes >= 1) {
+    return `${totalMinutes} мин. назад`;
+  }
+
+  return 'только что';
 }
 
 // Отрисовка вложений (фото и ссылки)
@@ -211,7 +236,7 @@ function renderFeed(response, domain) {
       const orig = post.copy_history[0];
       repostHtml = `
         <div class="repost">
-          <div class="repost-header">↳ Репост от ${formatDate(orig.date)}</div>
+          <div class="repost-header">↳ Репост от ${formatDate(orig.date)} (${formatTimeAgo(orig.date)})</div>
           <div class="post-text">${formatPostText(orig.text)}</div>
           ${renderAttachments(orig.attachments)}
         </div>
@@ -224,7 +249,11 @@ function renderFeed(response, domain) {
     return `
       <article class="post ${isNewest ? 'latest' : ''}">
         <div class="post-meta">
-          <span>${formatDate(post.date)}</span>
+          <div class="post-time">
+            <span>${formatDate(post.date)}</span>
+            <span>•</span>
+            <span class="time-ago">${formatTimeAgo(post.date)}</span>
+          </div>
           <div class="badges">${badges}</div>
         </div>
         ${post.text ? `<div class="post-text">${formatPostText(post.text)}</div>` : ''}
