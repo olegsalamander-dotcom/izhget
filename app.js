@@ -2,6 +2,17 @@ const DEFAULT_DOMAIN = 'izhget';
 const POSTS_COUNT = 5;
 const API_VERSION = '5.199';
 
+const state = {
+  domain: DEFAULT_DOMAIN,
+  posts: [],
+  offset: 0,
+  totalCount: null,
+  newestTimestamp: 0,
+  lastSeenId: 0,
+  groupName: '',
+  screenName: ''
+};
+
 const dom = {
   groupTitle: document.getElementById('groupTitle'),
   groupSubtitle: document.getElementById('groupSubtitle'),
@@ -20,6 +31,18 @@ const dom = {
   lightbox: document.getElementById('lightbox'),
   lightboxImg: document.getElementById('lightboxImg')
 };
+
+// Создаём блок с кнопкой "Загрузить ещё" после ленты
+const loadMoreWrap = document.createElement('div');
+loadMoreWrap.className = 'load-more-wrap';
+loadMoreWrap.hidden = true;
+
+const loadMoreBtn = document.createElement('button');
+loadMoreBtn.id = 'loadMoreBtn';
+loadMoreBtn.type = 'button';
+loadMoreBtn.textContent = `↓ Загрузить ещё ${POSTS_COUNT} постов`;
+loadMoreWrap.appendChild(loadMoreBtn);
+dom.feed.insertAdjacentElement('afterend', loadMoreWrap);
 
 // Извлечение короткого имени паблика из любой ссылки
 function parseDomain(raw) {
@@ -192,84 +215,101 @@ function renderAttachments(attachments) {
   return html;
 }
 
-// Отрисовка всей ленты
-function renderFeed(response, domain) {
-  const items = response.items || [];
-  const groups = response.groups || [];
-  const groupInfo = groups[0];
+// Отрисовка одной карточки поста
+function renderPostCard(post) {
+  const isPinned = Boolean(post.is_pinned);
+  const isNewest = post.date === state.newestTimestamp;
+  const isNewSinceLastVisit = state.lastSeenId > 0 && post.id > state.lastSeenId;
 
-  if (groupInfo) {
-    dom.groupTitle.textContent = groupInfo.name;
-    dom.groupSubtitle.textContent = `vk.ru/${groupInfo.screen_name} • последние ${items.length} записей`;
+  let badges = '';
+  if (isPinned) badges += '<span class="badge badge-pinned">Закреп</span>';
+  if (isNewest) badges += '<span class="badge badge-latest">Последний</span>';
+  if (isNewSinceLastVisit) badges += '<span class="badge badge-new">Новый</span>';
+
+  let repostHtml = '';
+  if (post.copy_history && post.copy_history.length) {
+    const orig = post.copy_history[0];
+    repostHtml = `
+      <div class="repost">
+        <div class="repost-header">↳ Репост от ${formatDate(orig.date)} (${formatTimeAgo(orig.date)})</div>
+        <div class="post-text">${formatPostText(orig.text)}</div>
+        ${renderAttachments(orig.attachments)}
+      </div>
+    `;
+  }
+
+  const postUrl = `https://vk.ru/wall${post.owner_id}_${post.id}`;
+  const views = post.views ? `👁 ${post.views.count}` : '';
+
+  return `
+    <article class="post ${isNewest ? 'latest' : ''}">
+      <div class="post-meta">
+        <div class="post-time">
+          <span>${formatDate(post.date)}</span>
+          <span>•</span>
+          <span class="time-ago">${formatTimeAgo(post.date)}</span>
+        </div>
+        <div class="badges">${badges}</div>
+      </div>
+      ${post.text ? `<div class="post-text">${formatPostText(post.text)}</div>` : ''}
+      ${renderAttachments(post.attachments)}
+      ${repostHtml}
+      <div class="post-footer">
+        <span>${views}</span>
+        <a class="post-link" href="${postUrl}" target="_blank" rel="noopener">Открыть пост в ВК ↗</a>
+      </div>
+    </article>
+  `;
+}
+
+// Обновление шапки и кнопки "Загрузить ещё"
+function updateHeaderAndLoadMore() {
+  if (state.groupName) {
+    dom.groupTitle.textContent = state.groupName;
+    dom.groupSubtitle.textContent = `vk.ru/${state.screenName || state.domain} • показано ${state.posts.length} записей`;
   } else {
-    dom.groupTitle.textContent = domain;
-    dom.groupSubtitle.textContent = `vk.ru/${domain}`;
+    dom.groupTitle.textContent = state.domain;
+    dom.groupSubtitle.textContent = `vk.ru/${state.domain} • показано ${state.posts.length} записей`;
   }
 
-  const lastSeenKey = `vk_last_seen_${domain}`;
-  const lastSeenId = Number(localStorage.getItem(lastSeenKey) || 0);
+  const hasMore = state.totalCount === null
+    ? state.posts.length > 0
+    : state.posts.length < state.totalCount;
 
-  const maxPostId = items.reduce((max, p) => Math.max(max, p.id), 0);
-  if (maxPostId > lastSeenId) {
-    localStorage.setItem(lastSeenKey, String(maxPostId));
-  }
+  loadMoreWrap.hidden = !hasMore;
+  loadMoreBtn.textContent = `↓ Загрузить ещё ${POSTS_COUNT} постов`;
+}
 
-  if (!items.length) {
+// Полная отрисовка (при первой загрузке или обновлении)
+function renderInitialFeed() {
+  if (!state.posts.length) {
     dom.feed.innerHTML = '<div class="post">В этом сообществе пока нет открытых записей.</div>';
+    loadMoreWrap.hidden = true;
     return;
   }
 
-  const newestTimestamp = Math.max(...items.map((p) => p.date));
-
-  dom.feed.innerHTML = items.map((post) => {
-    const isPinned = Boolean(post.is_pinned);
-    const isNewest = post.date === newestTimestamp;
-    const isNewSinceLastVisit = lastSeenId > 0 && post.id > lastSeenId;
-
-    let badges = '';
-    if (isPinned) badges += '<span class="badge badge-pinned">Закреп</span>';
-    if (isNewest) badges += '<span class="badge badge-latest">Последний</span>';
-    if (isNewSinceLastVisit) badges += '<span class="badge badge-new">Новый</span>';
-
-    let repostHtml = '';
-    if (post.copy_history && post.copy_history.length) {
-      const orig = post.copy_history[0];
-      repostHtml = `
-        <div class="repost">
-          <div class="repost-header">↳ Репост от ${formatDate(orig.date)} (${formatTimeAgo(orig.date)})</div>
-          <div class="post-text">${formatPostText(orig.text)}</div>
-          ${renderAttachments(orig.attachments)}
-        </div>
-      `;
-    }
-
-    const postUrl = `https://vk.ru/wall${post.owner_id}_${post.id}`;
-    const views = post.views ? `👁 ${post.views.count}` : '';
-
-    return `
-      <article class="post ${isNewest ? 'latest' : ''}">
-        <div class="post-meta">
-          <div class="post-time">
-            <span>${formatDate(post.date)}</span>
-            <span>•</span>
-            <span class="time-ago">${formatTimeAgo(post.date)}</span>
-          </div>
-          <div class="badges">${badges}</div>
-        </div>
-        ${post.text ? `<div class="post-text">${formatPostText(post.text)}</div>` : ''}
-        ${renderAttachments(post.attachments)}
-        ${repostHtml}
-        <div class="post-footer">
-          <span>${views}</span>
-          <a class="post-link" href="${postUrl}" target="_blank" rel="noopener">Открыть пост в ВК ↗</a>
-        </div>
-      </article>
-    `;
-  }).join('');
+  dom.feed.innerHTML = state.posts.map(renderPostCard).join('');
+  updateHeaderAndLoadMore();
 }
 
-// Основная функция загрузки
-async function loadFeed() {
+// Добавление новых постов в конец ленты
+function appendPostsToFeed(newPosts) {
+  if (!newPosts.length) return;
+  dom.feed.insertAdjacentHTML('beforeend', newPosts.map(renderPostCard).join(''));
+  updateHeaderAndLoadMore();
+}
+
+function setLoadingState(loading) {
+  dom.loadBtn.disabled = loading;
+  dom.refreshBtn.disabled = loading;
+  loadMoreBtn.disabled = loading;
+  if (loading) {
+    loadMoreBtn.textContent = 'Загрузка...';
+  }
+}
+
+// Основная функция загрузки (append = false сбрасывает ленту, append = true догружает)
+async function loadFeed({ append = false } = {}) {
   dom.errorBox.hidden = true;
   dom.errorBox.textContent = '';
 
@@ -286,20 +326,65 @@ async function loadFeed() {
     return;
   }
 
-  dom.loadBtn.disabled = true;
-  dom.refreshBtn.disabled = true;
-  dom.statusText.textContent = `Загрузка постов из ${domain}...`;
+  if (!append || state.domain !== domain) {
+    state.domain = domain;
+    state.posts = [];
+    state.offset = 0;
+    state.totalCount = null;
+    state.newestTimestamp = 0;
+    state.lastSeenId = Number(localStorage.getItem(`vk_last_seen_${domain}`) || 0);
+    append = false;
+  }
+
+  setLoadingState(true);
+  dom.statusText.textContent = append
+    ? `Догрузка постов из ${domain}...`
+    : `Загрузка постов из ${domain}...`;
 
   try {
     const response = await callVkApi('wall.get', {
       domain,
       count: POSTS_COUNT,
+      offset: state.offset,
       extended: 1,
       access_token: token
     });
 
-    renderFeed(response, domain);
-    dom.statusText.textContent = `Загружено постов: ${response.items.length}`;
+    const items = response.items || [];
+    const groupInfo = (response.groups || [])[0];
+    if (groupInfo) {
+      state.groupName = groupInfo.name;
+      state.screenName = groupInfo.screen_name;
+    }
+    if (typeof response.count === 'number') {
+      state.totalCount = response.count;
+    }
+
+    const existingIds = new Set(state.posts.map((p) => p.id));
+    const uniqueNewItems = items.filter((p) => !existingIds.has(p.id));
+
+    state.offset += items.length;
+    state.posts = append ? [...state.posts, ...uniqueNewItems] : items;
+
+    if (state.posts.length) {
+      state.newestTimestamp = Math.max(...state.posts.map((p) => p.date));
+      const maxPostId = state.posts.reduce((max, p) => Math.max(max, p.id), 0);
+      if (maxPostId > state.lastSeenId) {
+        localStorage.setItem(`vk_last_seen_${domain}`, String(maxPostId));
+        state.lastSeenId = maxPostId;
+      }
+    }
+
+    if (append) {
+      appendPostsToFeed(uniqueNewItems);
+      if (!uniqueNewItems.length) {
+        loadMoreWrap.hidden = true;
+      }
+    } else {
+      renderInitialFeed();
+    }
+
+    dom.statusText.textContent = `Показано постов: ${state.posts.length}`;
     dom.lastUpdateText.textContent = 'Обновлено в ' + new Date().toLocaleTimeString('ru-RU', {
       hour: '2-digit',
       minute: '2-digit',
@@ -308,9 +393,9 @@ async function loadFeed() {
   } catch (err) {
     showError(err.message);
     dom.statusText.textContent = 'Ошибка загрузки';
+    updateHeaderAndLoadMore();
   } finally {
-    dom.loadBtn.disabled = false;
-    dom.refreshBtn.disabled = false;
+    setLoadingState(false);
   }
 }
 
@@ -353,15 +438,16 @@ dom.saveTokenBtn.addEventListener('click', () => {
   if (val) {
     localStorage.setItem('vk_service_token', val);
     dom.tokenBox.classList.remove('open');
-    loadFeed();
+    loadFeed({ append: false });
   }
 });
 
-dom.loadBtn.addEventListener('click', loadFeed);
-dom.refreshBtn.addEventListener('click', loadFeed);
+dom.loadBtn.addEventListener('click', () => loadFeed({ append: false }));
+dom.refreshBtn.addEventListener('click', () => loadFeed({ append: false }));
+loadMoreBtn.addEventListener('click', () => loadFeed({ append: true }));
 
 dom.domainInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') loadFeed();
+  if (e.key === 'Enter') loadFeed({ append: false });
 });
 
 // Инициализация при открытии страницы
@@ -369,6 +455,7 @@ dom.domainInput.addEventListener('keydown', (e) => {
   const savedDomain = localStorage.getItem('vk_saved_domain') || DEFAULT_DOMAIN;
   const savedToken = localStorage.getItem('vk_service_token') || '';
 
+  state.domain = savedDomain;
   dom.domainInput.value = `https://vk.ru/${savedDomain}`;
   dom.tokenInput.value = savedToken;
   updateVkButton(savedDomain);
@@ -376,6 +463,6 @@ dom.domainInput.addEventListener('keydown', (e) => {
   if (!savedToken) {
     dom.tokenBox.classList.add('open');
   } else {
-    loadFeed();
+    loadFeed({ append: false });
   }
 })();
