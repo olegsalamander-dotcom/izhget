@@ -22,13 +22,13 @@ body {
   background-size: 24px 24px;
   color: var(--text);
   font-family: var(--mono);
-  line-height: 1.65;
+  line-height: 1.55;
   min-height: 100vh;
-  padding: 20px 16px 60px;
+  padding: 16px 14px 52px;
 }
 
 .container {
-  max-width: 740px;
+  max-width: 720px;
   margin: 0 auto;
 }
 
@@ -37,10 +37,10 @@ header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding-bottom: 18px;
+  gap: 10px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 20px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
 }
 
@@ -51,16 +51,16 @@ header {
 
 .brand h1 {
   font-family: var(--mono);
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text);
 }
 
 .brand span {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
-  margin-top: 3px;
+  margin-top: 2px;
 }
 
 .header-actions {
@@ -72,8 +72,8 @@ header {
 button,
 .btn {
   font-family: var(--mono);
-  font-size: 0.78rem;
-  padding: 9px 14px;
+  font-size: 0.76rem;
+  padding: 8px 12px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -113,11 +113,11 @@ button:disabled {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 14px;
-  margin-bottom: 24px;
+  padding: 12px;
+  margin-bottom: 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .input-row {
@@ -129,19 +129,19 @@ button:disabled {
 .input-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   flex: 1;
 }
 
 .input-group label {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
 .input-action button {
-  height: 39px;
+  height: 36px;
 }
 
 input {
@@ -150,8 +150,8 @@ input {
   border: 1px solid var(--border);
   color: var(--text);
   font-family: var(--mono);
-  font-size: 0.82rem;
-  padding: 9px 12px;
+  font-size: 0.8rem;
+  padding: 8px 11px;
   border-radius: 6px;
   outline: none;
 }
@@ -181,15 +181,15 @@ input:focus {
 }
 
 .hint {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
 }
 
 /* Статус и ошибки */
 .status-bar {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -201,10 +201,10 @@ input:focus {
   background: rgba(224, 90, 71, 0.12);
   border: 1px solid var(--accent);
   color: #ff9c8e;
-  padding: 14px;
+  padding: 12px;
   border-radius: 8px;
-  font-size: 0.8rem;
-  margin-bottom: 20px;
+  font-size: 0.78rem;
+  margin-bottom: 16px;
   white-space: pre-wrap;
 }
 
@@ -212,39 +212,39 @@ input:focus {
 .feed {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
 }
 
 .post {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 20px;
+  border-radius: 8px;
+  padding: 14px 16px;
   transition: border-color 0.2s ease;
 }
 
 .post.latest {
   border-color: rgba(224, 90, 71, 0.45);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
 }
 
 .post-meta {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
-  margin-bottom: 14px;
-  padding-bottom: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .post-time {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
@@ -255,14 +255,14 @@ input:focus {
 
 .badges {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   align-items: center;
 }
 
 .badge {
-  padding: 2px 7px;
+  padding: 1px 6px;
   border-radius: 4px;
-  font-size: 0.68rem;
+  font-size: 0.65rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -285,7 +285,7 @@ input:focus {
 }
 
 .post-text {
-  font-size: 0.88rem;
+  font-size: 0.83rem;
   color: var(--text);
   white-space: pre-wrap;
   word-wrap: break-word;
@@ -303,25 +303,25 @@ input:focus {
 
 /* Репост */
 .repost {
-  margin-top: 14px;
-  padding: 14px;
+  margin-top: 10px;
+  padding: 10px 12px;
   border-left: 2px solid var(--accent);
   background: rgba(0, 0, 0, 0.2);
   border-radius: 0 6px 6px 0;
 }
 
 .repost-header {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--text-muted);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 /* Галерея фото в посте */
 .attachments {
-  margin-top: 16px;
+  margin-top: 12px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
 }
 
 .attachments.single {
@@ -330,7 +330,7 @@ input:focus {
 
 .att-photo {
   width: 100%;
-  max-height: 460px;
+  max-height: 340px;
   object-fit: cover;
   border-radius: 6px;
   border: 1px solid var(--border);
@@ -340,31 +340,31 @@ input:focus {
 
 .att-link {
   display: block;
-  padding: 10px 12px;
+  padding: 8px 10px;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
   text-decoration: none;
   color: var(--text);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
 }
 
 .att-link span {
   display: block;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   color: var(--text-muted);
-  margin-top: 3px;
+  margin-top: 2px;
 }
 
 /* Футер карточки */
 .post-footer {
-  margin-top: 16px;
-  padding-top: 10px;
+  margin-top: 12px;
+  padding-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.73rem;
+  font-size: 0.7rem;
   color: var(--text-muted);
 }
 
@@ -375,6 +375,19 @@ input:focus {
 
 .post-link:hover {
   color: var(--text);
+}
+
+/* Подгрузка следующих постов */
+.load-more-wrap {
+  margin-top: 16px;
+  display: flex;
+  justify-content: center;
+}
+
+#loadMoreBtn {
+  width: 100%;
+  justify-content: center;
+  padding: 10px 14px;
 }
 
 /* Лайтбокс для картинок */
@@ -408,6 +421,6 @@ input:focus {
   }
 
   .post {
-    padding: 16px;
+    padding: 12px 14px;
   }
 }
