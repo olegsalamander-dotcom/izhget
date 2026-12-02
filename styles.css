@@ -40,7 +40,7 @@ header {
   gap: 10px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   flex-wrap: wrap;
 }
 
@@ -67,6 +67,7 @@ header {
   display: flex;
   gap: 8px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 button,
@@ -103,21 +104,32 @@ button.primary:hover {
   filter: brightness(1.1);
 }
 
+button.active-toggle {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: #ff9c8e;
+  font-weight: 600;
+}
+
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-/* Панель управления / Настройки */
+/* Спойлер со всеми настройками */
 .controls {
+  display: none;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
-  margin-bottom: 18px;
-  display: flex;
+  margin-bottom: 16px;
   flex-direction: column;
   gap: 10px;
+}
+
+.controls.open {
+  display: flex;
 }
 
 .input-row {
@@ -161,15 +173,11 @@ input:focus {
 }
 
 .token-box {
-  display: none;
+  display: flex;
+  flex-direction: column;
   padding-top: 10px;
   border-top: 1px dashed var(--border);
   gap: 10px;
-}
-
-.token-box.open {
-  display: flex;
-  flex-direction: column;
 }
 
 .settings-row {
