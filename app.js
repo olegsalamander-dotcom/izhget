@@ -1,10 +1,11 @@
 const DEFAULT_DOMAIN = 'izhget';
+const DEFAULT_TAG = '#срочно';
 const POSTS_COUNT = 5;
 const API_VERSION = '5.199';
 
 const state = {
   domain: DEFAULT_DOMAIN,
-  tagFilter: '',
+  tagFilter: DEFAULT_TAG,
   textOnly: false,
   rawPosts: [],
   visiblePosts: [],
@@ -12,17 +13,15 @@ const state = {
   totalCount: null,
   newestTimestamp: 0,
   lastSeenId: 0,
-  groupName: '',
-  screenName: '',
-  groupPhoto: ''
+  groupName: 'Ижевский городской электротранспорт',
+  screenName: DEFAULT_DOMAIN
 };
 
 const dom = {
   groupTitle: document.getElementById('groupTitle'),
   groupSubtitle: document.getElementById('groupSubtitle'),
-  groupAvatar: document.getElementById('groupAvatar'),
-  textOnlyBtn: document.getElementById('textOnlyBtn'),
-  openVkBtn: document.getElementById('openVkBtn'),
+  refreshBtn: document.getElementById('refreshBtn'),
+  mediaModeBtn: document.getElementById('mediaModeBtn'),
   toggleSettingsBtn: document.getElementById('toggleSettingsBtn'),
   settingsSpoiler: document.getElementById('settingsSpoiler'),
   domainInput: document.getElementById('domainInput'),
@@ -49,8 +48,8 @@ function setupPwaManifest() {
     const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
 
     const manifest = {
-      name: 'VK Lenta',
-      short_name: 'VK Lenta',
+      name: 'ИжГЭТ — Срочно',
+      short_name: 'ИжГЭТ',
       start_url: '.',
       scope: '.',
       display: 'standalone',
@@ -78,26 +77,17 @@ function setupPwaManifest() {
   }
 }
 
-function syncGroupAvatar() {
-  if (!state.textOnly && state.groupPhoto) {
-    dom.groupAvatar.src = state.groupPhoto;
-    dom.groupAvatar.alt = state.groupName || state.domain;
-    dom.groupAvatar.hidden = false;
-  } else {
-    dom.groupAvatar.hidden = true;
-    dom.groupAvatar.removeAttribute('src');
-  }
-}
-
 function setSettingsOpen(open) {
   dom.settingsSpoiler.hidden = !open;
   dom.toggleSettingsBtn.classList.toggle('active-toggle', open);
 }
 
-function syncTextOnlyButton() {
-  dom.textOnlyBtn.classList.toggle('active-toggle', state.textOnly);
-  dom.textOnlyBtn.setAttribute('aria-pressed', String(state.textOnly));
-  syncGroupAvatar();
+function syncMediaModeButton() {
+  dom.mediaModeBtn.classList.toggle('active-toggle', state.textOnly);
+  dom.mediaModeBtn.setAttribute('aria-pressed', String(state.textOnly));
+  dom.mediaModeBtn.textContent = state.textOnly
+    ? 'Только текст / [Картинки]'
+    : '[Только текст] / Картинки';
 }
 
 function normalizeTag(raw) {
@@ -124,20 +114,6 @@ function parseDomain(raw) {
   clean = clean.replace(/^@/, '');
   clean = clean.split(/[/?#]/)[0];
   return clean || DEFAULT_DOMAIN;
-}
-
-function updateVkButton(domain) {
-  const webUrl = `https://vk.ru/${domain}`;
-  dom.openVkBtn.href = webUrl;
-  dom.openVkBtn.onclick = (e) => {
-    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-      e.preventDefault();
-      window.location.href = `vk://vk.com/${domain}`;
-      setTimeout(() => {
-        window.open(webUrl, '_blank', 'noopener');
-      }, 600);
-    }
-  };
 }
 
 function callVkApi(method, params) {
@@ -357,9 +333,8 @@ function updateFilterBadge() {
 function updateHeaderAndLoadMore() {
   updateFilterBadge();
 
-  dom.groupTitle.textContent = state.groupName || state.domain;
+  dom.groupTitle.textContent = state.groupName || 'Ижевский городской электротранспорт';
   dom.groupSubtitle.textContent = `vk.ru/${state.screenName || state.domain}`;
-  syncGroupAvatar();
 
   const hasMoreOnWall =
     state.totalCount === null ? state.rawPosts.length > 0 : state.offset < state.totalCount;
@@ -375,7 +350,7 @@ function applyFilterAndRender() {
 
   if (!state.visiblePosts.length) {
     const emptyText = state.tagFilter
-      ? `Среди проверенных записей нет постов с тегом <b>${state.tagFilter}</b>. Нажмите «Ещё», чтобы поискать глубже.`
+      ? `Нет постов с тегом <b>${state.tagFilter}</b> в загруженной части. Нажмите «Ещё», чтобы поискать глубже.`
       : 'В этом сообществе пока нет открытых записей.';
     dom.feed.innerHTML = `<div class="post">${emptyText}</div>`;
   } else {
@@ -383,10 +358,11 @@ function applyFilterAndRender() {
   }
 
   updateHeaderAndLoadMore();
-  dom.statusText.textContent = 'Лента актуальна';
+  dom.statusText.textContent = '';
 }
 
 function setLoadingState(loading) {
+  dom.refreshBtn.disabled = loading;
   dom.loadBtn.disabled = loading;
   dom.loadMoreBtn.disabled = loading;
   dom.applyTagBtn.disabled = loading;
@@ -403,7 +379,6 @@ async function loadFeed({ append = false } = {}) {
   const domain = parseDomain(dom.domainInput.value);
   dom.domainInput.value = `https://vk.ru/${domain}`;
   localStorage.setItem('vk_saved_domain', domain);
-  updateVkButton(domain);
 
   const token = localStorage.getItem('vk_service_token') || dom.tokenInput.value.trim();
   if (!token) {
@@ -439,9 +414,8 @@ async function loadFeed({ append = false } = {}) {
     const items = response.items || [];
     const groupInfo = (response.groups || [])[0];
     if (groupInfo) {
-      state.groupName = groupInfo.name;
-      state.screenName = groupInfo.screen_name;
-      state.groupPhoto = groupInfo.photo_200 || groupInfo.photo_100 || groupInfo.photo_50 || '';
+      state.groupName = groupInfo.name || 'Ижевский городской электротранспорт';
+      state.screenName = groupInfo.screen_name || domain;
     }
     if (typeof response.count === 'number') {
       state.totalCount = response.count;
@@ -513,10 +487,10 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-dom.textOnlyBtn.addEventListener('click', () => {
+dom.mediaModeBtn.addEventListener('click', () => {
   state.textOnly = !state.textOnly;
   localStorage.setItem('vk_text_only', state.textOnly ? '1' : '0');
-  syncTextOnlyButton();
+  syncMediaModeButton();
   if (state.rawPosts.length) {
     applyFilterAndRender();
   }
@@ -548,7 +522,7 @@ dom.applyTagBtn.addEventListener('click', applyTagFilter);
 dom.clearTagBtn.addEventListener('click', () => {
   dom.tagInput.value = '';
   state.tagFilter = '';
-  localStorage.removeItem(`vk_tag_filter_${state.domain}`);
+  localStorage.setItem(`vk_tag_filter_${state.domain}`, '');
   applyFilterAndRender();
 });
 
@@ -561,6 +535,7 @@ dom.loadBtn.addEventListener('click', () => {
   loadFeed({ append: false });
 });
 
+dom.refreshBtn.addEventListener('click', () => loadFeed({ append: false }));
 dom.loadMoreBtn.addEventListener('click', () => loadFeed({ append: true }));
 
 dom.domainInput.addEventListener('keydown', (e) => {
@@ -575,19 +550,20 @@ dom.domainInput.addEventListener('keydown', (e) => {
 
   const savedDomain = localStorage.getItem('vk_saved_domain') || DEFAULT_DOMAIN;
   const savedToken = localStorage.getItem('vk_service_token') || '';
-  const savedTag = localStorage.getItem(`vk_tag_filter_${savedDomain}`) || '';
+  const tagKey = `vk_tag_filter_${savedDomain}`;
+  const savedTag = localStorage.getItem(tagKey);
+  const initialTag = savedTag !== null ? savedTag : DEFAULT_TAG;
   const savedTextOnly = localStorage.getItem('vk_text_only') === '1';
 
   state.domain = savedDomain;
-  state.tagFilter = savedTag;
+  state.tagFilter = initialTag;
   state.textOnly = savedTextOnly;
 
   dom.domainInput.value = `https://vk.ru/${savedDomain}`;
   dom.tokenInput.value = savedToken;
-  dom.tagInput.value = savedTag;
-  updateVkButton(savedDomain);
+  dom.tagInput.value = initialTag;
   updateFilterBadge();
-  syncTextOnlyButton();
+  syncMediaModeButton();
 
   if (!savedToken) {
     setSettingsOpen(true);
