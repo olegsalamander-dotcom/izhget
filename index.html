@@ -7,8 +7,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="VK Lenta" />
-  <title>VK Lenta</title>
+  <meta name="apple-mobile-web-app-title" content="ИжГЭТ — Срочно" />
+  <title>ИжГЭТ — Срочно</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -21,16 +21,13 @@
 <body>
   <div class="container">
     <header>
-      <div class="header-top">
-        <div class="brand">
-          <h1 id="groupTitle">VK Lenta</h1>
-          <span id="groupSubtitle">vk.ru/izhget</span>
-        </div>
-        <img id="groupAvatar" class="group-avatar" src="" alt="" hidden />
+      <div class="brand">
+        <h1 id="groupTitle">Ижевский городской электротранспорт</h1>
+        <span id="groupSubtitle">vk.ru/izhget</span>
       </div>
       <div class="header-actions">
-        <button id="textOnlyBtn" type="button" title="Показывать только текст">Только текст</button>
-        <a id="openVkBtn" class="btn" href="https://vk.ru/izhget" target="_blank" rel="noopener">В ВК ↗</a>
+        <button id="refreshBtn" class="primary" type="button" title="Обновить ленту">↻ Обновить</button>
+        <button id="mediaModeBtn" type="button" title="Переключить отображение картинок">Только текст / Картинки</button>
         <button id="toggleSettingsBtn" class="icon-btn" type="button" aria-label="Настройки" title="Настройки">⚙</button>
       </div>
     </header>
@@ -49,11 +46,11 @@
       <div class="input-row">
         <div class="input-group">
           <label for="tagInput">Тег</label>
-          <input id="tagInput" type="text" placeholder="#срочно@izhget или срочно" />
+          <input id="tagInput" type="text" placeholder="#срочно" value="#срочно" />
         </div>
         <div class="settings-buttons">
           <button id="applyTagBtn" type="button">Применить</button>
-          <button id="clearTagBtn" type="button">Сбросить</button>
+          <button id="clearTagBtn" type="button">Все посты</button>
         </div>
       </div>
 
@@ -73,7 +70,7 @@
 
     <div class="status-bar">
       <div class="status-left">
-        <span id="statusText">Готов</span>
+        <span id="statusText"></span>
         <span id="activeFilterBadge" class="filter-pill" hidden></span>
       </div>
       <span id="lastUpdateText"></span>
