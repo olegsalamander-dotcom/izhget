@@ -85,16 +85,19 @@ function setSettingsOpen(open) {
 function syncMediaModeButton() {
   dom.mediaModeBtn.classList.toggle('active-toggle', state.textOnly);
   dom.mediaModeBtn.setAttribute('aria-pressed', String(state.textOnly));
-  dom.mediaModeBtn.textContent = state.textOnly
-    ? 'Только текст / [Картинки]'
-    : '[Только текст] / Картинки';
+  dom.mediaModeBtn.textContent = 'Только текст';
 }
 
-function normalizeTag(raw) {
-  let clean = (raw || '').trim().toLowerCase();
-  if (!clean) return '';
-  if (!clean.startsWith('#')) clean = `#${clean}`;
-  return clean;
+function normalizeSingleTag(raw) {
+  const tokens = (raw || '')
+    .trim()
+    .toLowerCase()
+    .split(/[\s,;]+/)
+    .map((part) => part.replace(/^#+/, '').trim())
+    .filter(Boolean);
+
+  if (!tokens.length) return '';
+  return `#${tokens[0]}`;
 }
 
 function matchesTagFilter(post, tag) {
@@ -510,7 +513,7 @@ dom.saveTokenBtn.addEventListener('click', () => {
 });
 
 function applyTagFilter() {
-  const normalized = normalizeTag(dom.tagInput.value);
+  const normalized = normalizeSingleTag(dom.tagInput.value);
   dom.tagInput.value = normalized;
   state.tagFilter = normalized;
   localStorage.setItem(`vk_tag_filter_${state.domain}`, normalized);
@@ -552,7 +555,7 @@ dom.domainInput.addEventListener('keydown', (e) => {
   const savedToken = localStorage.getItem('vk_service_token') || '';
   const tagKey = `vk_tag_filter_${savedDomain}`;
   const savedTag = localStorage.getItem(tagKey);
-  const initialTag = savedTag !== null ? savedTag : DEFAULT_TAG;
+  const initialTag = savedTag !== null ? normalizeSingleTag(savedTag) : DEFAULT_TAG;
   const savedTextOnly = localStorage.getItem('vk_text_only') === '1';
 
   state.domain = savedDomain;
