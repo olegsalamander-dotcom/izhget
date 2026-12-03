@@ -27,42 +27,36 @@
       </div>
       <div class="header-actions">
         <button id="refreshBtn" class="primary" type="button" title="Обновить ленту">↻ Обновить</button>
-        <button id="mediaModeBtn" type="button" title="Переключить отображение картинок">Только текст / Картинки</button>
+        <button id="mediaModeBtn" type="button" title="Переключить режим отображения">Только текст</button>
         <button id="toggleSettingsBtn" class="icon-btn" type="button" aria-label="Настройки" title="Настройки">⚙</button>
       </div>
     </header>
 
     <section id="settingsSpoiler" class="controls" aria-label="Настройки" hidden>
-      <div class="input-row">
-        <div class="input-group">
-          <label for="domainInput">Паблик</label>
+      <div class="setting-block">
+        <label for="domainInput">Паблик</label>
+        <div class="inline-row">
           <input id="domainInput" type="text" placeholder="https://vk.ru/izhget" value="https://vk.ru/izhget" />
-        </div>
-        <div class="input-action">
           <button id="loadBtn" type="button">Загрузить</button>
         </div>
       </div>
 
-      <div class="input-row">
-        <div class="input-group">
-          <label for="tagInput">Тег</label>
+      <div class="setting-block">
+        <label for="tagInput">Тег (только один)</label>
+        <div class="inline-row">
           <input id="tagInput" type="text" placeholder="#срочно" value="#срочно" />
-        </div>
-        <div class="settings-buttons">
           <button id="applyTagBtn" type="button">Применить</button>
           <button id="clearTagBtn" type="button">Все посты</button>
         </div>
       </div>
 
-      <div class="token-box">
-        <div class="input-group">
-          <label for="tokenInput">Ключ ВК</label>
+      <div class="setting-block token-box">
+        <label for="tokenInput">Ключ ВК</label>
+        <div class="inline-row">
           <input id="tokenInput" type="password" placeholder="Сервисный ключ из dev.vk.com" />
-        </div>
-        <div class="token-actions">
-          <span class="hint">Сохраняется только в браузере</span>
           <button id="saveTokenBtn" type="button">Сохранить</button>
         </div>
+        <span class="hint">Сохраняется только в браузере</span>
       </div>
     </section>
 
