@@ -42,19 +42,10 @@ header {
   margin-bottom: 14px;
 }
 
-.header-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-}
-
 .brand {
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  flex: 1;
+  width: 100%;
 }
 
 .brand h1 {
@@ -70,20 +61,6 @@ header {
   font-size: 0.72rem;
   color: var(--text-muted);
   margin-top: 3px;
-}
-
-.group-avatar {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  flex-shrink: 0;
-}
-
-.group-avatar[hidden] {
-  display: none;
 }
 
 .header-actions {
@@ -117,6 +94,17 @@ button:hover,
 .btn:hover {
   background: var(--surface-hover);
   border-color: #45454d;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.primary:hover {
+  filter: brightness(1.1);
 }
 
 button.icon-btn {
@@ -538,4 +526,4 @@ input:focus {
   .post {
     padding: 12px 14px;
   }
-}
+  }
