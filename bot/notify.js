@@ -89,7 +89,7 @@ async function run() {
     .filter((p) => !p.is_pinned && hasTag(p, TAG))
     .sort((a, b) => a.id - b.id);
 
-  const newPosts = matching.filter((p) => p.id > state.lastNotifiedId);
+const newPosts = matching.slice(-6);
 
   if (!newPosts.length) {
     console.log('No new matching posts.');
