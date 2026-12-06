@@ -1,0 +1,36 @@
+name: VK Watcher (1m)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/2 * * * *'
+
+jobs:
+  check-vk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Restore last notified post state
+        uses: actions/cache@v4
+        with:
+          path: bot/.state.json
+          key: vk-watcher-state-${{ github.run_id }}
+          restore-keys: |
+            vk-watcher-state-
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Check VK and send to Telegram
+        env:
+          VK_DOMAIN: izhget
+          VK_TAG: '#срочно'
+          VK_SERVICE_TOKEN: ${{ secrets.VK_SERVICE_TOKEN }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          STATE_FILE: bot/.state.json
+        run: node bot/notify.js
