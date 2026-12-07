@@ -34,4 +34,5 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           STATE_FILE: bot/.state.json
+          CONFIG_FILE: bot/config.json
         run: node bot/notify.js
