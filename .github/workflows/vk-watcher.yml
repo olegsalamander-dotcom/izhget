@@ -16,8 +16,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: bot/.state.json
-          key: vk-watcher-state-${{ github.run_id }}
+          key: vk-watcher-state-${{ github.ref_name }}-${{ github.run_number }}
           restore-keys: |
+            vk-watcher-state-${{ github.ref_name }}-
             vk-watcher-state-
 
       - name: Setup Node.js
