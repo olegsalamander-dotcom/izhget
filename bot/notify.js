@@ -1,16 +1,47 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-const DOMAIN = process.env.VK_DOMAIN || 'izhget';
-const TAG = (process.env.VK_TAG || '#срочно').trim().toLowerCase();
+const CONFIG_FILE = process.env.CONFIG_FILE || path.resolve('bot/config.json');
+const STATE_FILE = process.env.STATE_FILE || path.resolve('bot/.state.json');
+
 const VK_TOKEN = process.env.VK_SERVICE_TOKEN;
 const TG_TOKEN = process.env.TG_BOT_TOKEN;
 const TG_CHAT_ID = process.env.TG_CHAT_ID;
-const STATE_FILE = process.env.STATE_FILE || path.resolve('bot/.state.json');
 
 if (!VK_TOKEN || !TG_TOKEN || !TG_CHAT_ID) {
   console.error('Missing required env vars: VK_SERVICE_TOKEN, TG_BOT_TOKEN, TG_CHAT_ID');
   process.exit(1);
+}
+
+async function readConfig() {
+  const defaults = {
+    enabled: true,
+    domain: process.env.VK_DOMAIN || 'izhget',
+    tag: (process.env.VK_TAG || '#срочно').trim().toLowerCase(),
+    postsCount: Number(process.env.VK_POSTS_COUNT) || 5
+  };
+
+  try {
+    const raw = await fs.readFile(CONFIG_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+
+    const parsedCount = Number(parsed.postsCount);
+    const safeCount = Number.isFinite(parsedCount)
+      ? Math.min(100, Math.max(1, Math.trunc(parsedCount)))
+      : defaults.postsCount;
+
+    return {
+      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : defaults.enabled,
+      domain:
+        typeof parsed.domain === 'string' && parsed.domain.trim()
+          ? parsed.domain.trim()
+          : defaults.domain,
+      tag: typeof parsed.tag === 'string' ? parsed.tag.trim().toLowerCase() : defaults.tag,
+      postsCount: safeCount
+    };
+  } catch {
+    return defaults;
+  }
 }
 
 async function readState() {
@@ -30,6 +61,16 @@ async function writeState(state) {
   await fs.writeFile(STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
 }
 
+function getPostText(post) {
+  const mainText = (post.text || '').trim();
+  if (mainText) return mainText;
+  const repostText =
+    post.copy_history && post.copy_history[0] && post.copy_history[0].text
+      ? post.copy_history[0].text.trim()
+      : '';
+  return repostText;
+}
+
 function hasTag(post, tag) {
   if (!tag) return true;
   const cleanTag = tag.startsWith('#') ? tag : `#${tag}`;
@@ -47,10 +88,10 @@ function cleanVkMarkup(text) {
     .trim();
 }
 
-async function fetchWallPosts() {
+async function fetchWallPosts(domain, count) {
   const url = new URL('https://api.vk.com/method/wall.get');
-  url.searchParams.set('domain', DOMAIN);
-  url.searchParams.set('count', '5');
+  url.searchParams.set('domain', domain);
+  url.searchParams.set('count', String(count));
   url.searchParams.set('v', '5.199');
   url.searchParams.set('access_token', VK_TOKEN);
 
@@ -82,14 +123,21 @@ async function sendTelegramMessage(text) {
 }
 
 async function run() {
+  const config = await readConfig();
+
+  if (!config.enabled) {
+    console.log('Bot is paused via config.');
+    return;
+  }
+
   const state = await readState();
-  const posts = await fetchWallPosts();
+  const posts = await fetchWallPosts(config.domain, config.postsCount);
 
   const matching = posts
-    .filter((p) => !p.is_pinned && hasTag(p, TAG))
+    .filter((p) => !p.is_pinned && hasTag(p, config.tag))
     .sort((a, b) => a.id - b.id);
 
-const newPosts = matching.filter((p) => p.id > state.lastNotifiedId);
+  const newPosts = matching.filter((p) => p.id > state.lastNotifiedId);
 
   if (!newPosts.length) {
     console.log('No new matching posts.');
@@ -97,7 +145,7 @@ const newPosts = matching.filter((p) => p.id > state.lastNotifiedId);
   }
 
   for (const post of newPosts) {
-    const body = cleanVkMarkup(post.text);
+    const body = cleanVkMarkup(getPostText(post));
     const link = `https://vk.ru/wall${post.owner_id}_${post.id}`;
     const message = [body, link].filter(Boolean).join('\n\n');
 
