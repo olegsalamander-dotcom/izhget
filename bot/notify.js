@@ -48,8 +48,9 @@ async function readState() {
   try {
     const raw = await fs.readFile(STATE_FILE, 'utf8');
     const parsed = JSON.parse(raw);
+    const lastId = Number(parsed.lastNotifiedId);
     return {
-      lastNotifiedId: Number(parsed.lastNotifiedId) || 0
+      lastNotifiedId: Number.isFinite(lastId) && lastId > 0 ? lastId : 0
     };
   } catch {
     return { lastNotifiedId: 0 };
