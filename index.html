@@ -33,30 +33,93 @@
     </header>
 
     <section id="settingsSpoiler" class="controls" aria-label="Настройки" hidden>
-      <div class="setting-block">
-        <label for="domainInput">Паблик</label>
-        <div class="inline-row">
-          <input id="domainInput" type="text" placeholder="https://vk.ru/izhget" value="https://vk.ru/izhget" />
-          <button id="loadBtn" type="button">Загрузить</button>
+      <!-- Блок 1: Настройки страницы -->
+      <div class="panel-section">
+        <div class="panel-title">Настройки страницы</div>
+
+        <div class="setting-block">
+          <label for="domainInput">Паблик для ленты</label>
+          <div class="inline-row">
+            <input id="domainInput" type="text" placeholder="https://vk.ru/izhget" value="https://vk.ru/izhget" />
+            <button id="loadBtn" type="button">Загрузить</button>
+          </div>
+        </div>
+
+        <div class="setting-block">
+          <label for="tagInput">Локальный фильтр по тегу (только один)</label>
+          <div class="inline-row">
+            <input id="tagInput" type="text" placeholder="#срочно" value="#срочно" />
+            <button id="applyTagBtn" type="button">Применить</button>
+            <button id="clearTagBtn" type="button">Все посты</button>
+          </div>
+        </div>
+
+        <div class="setting-block">
+          <label for="tokenInput">Сервисный ключ ВК</label>
+          <div class="inline-row">
+            <input id="tokenInput" type="password" placeholder="Сервисный ключ из dev.vk.com" autocomplete="off" />
+            <button id="saveTokenBtn" type="button">Сохранить</button>
+          </div>
+          <span class="hint">Хранится только в браузере (localStorage)</span>
+        </div>
+
+        <div class="setting-block">
+          <label for="ghRepoInput">Репозиторий и ветка GitHub (для управления ботом)</label>
+          <div class="inline-row gh-grid">
+            <input id="ghRepoInput" type="text" placeholder="owner/repo" autocomplete="off" />
+            <input id="ghBranchInput" type="text" placeholder="main" value="main" autocomplete="off" />
+          </div>
+          <label for="ghTokenInput" class="sub-label">GitHub Token (Fine-grained / PAT с Contents + Actions)</label>
+          <div class="inline-row">
+            <input id="ghTokenInput" type="password" placeholder="github_pat_... или ghp_..." autocomplete="off" />
+            <button id="saveGhBtn" type="button">Сохранить</button>
+          </div>
+          <span id="ghStatusHint" class="hint">Сохраняется только в браузере</span>
         </div>
       </div>
 
-      <div class="setting-block">
-        <label for="tagInput">Тег (только один)</label>
-        <div class="inline-row">
-          <input id="tagInput" type="text" placeholder="#срочно" value="#срочно" />
-          <button id="applyTagBtn" type="button">Применить</button>
-          <button id="clearTagBtn" type="button">Все посты</button>
+      <!-- Блок 2: Настройки бота -->
+      <div class="panel-section bot-section">
+        <div class="panel-header-row">
+          <div class="panel-title">Настройки бота (bot/config.json)</div>
+          <span id="botStateBadge" class="bot-badge">Статус: —</span>
         </div>
-      </div>
 
-      <div class="setting-block token-box">
-        <label for="tokenInput">Ключ ВК</label>
-        <div class="inline-row">
-          <input id="tokenInput" type="password" placeholder="Сервисный ключ из dev.vk.com" />
-          <button id="saveTokenBtn" type="button">Сохранить</button>
+        <div class="setting-block">
+          <label for="botDomainInput">Сообщество ВК для мониторинга</label>
+          <input id="botDomainInput" type="text" placeholder="izhget" />
         </div>
-        <span class="hint">Сохраняется только в браузере</span>
+
+        <div class="setting-block two-cols">
+          <div>
+            <label for="botTagInput">Тег для рассылки</label>
+            <input id="botTagInput" type="text" placeholder="#срочно" />
+          </div>
+          <div>
+            <label for="botPostsCountInput">Постов за прогон (1–100)</label>
+            <input id="botPostsCountInput" type="number" min="1" max="100" step="1" value="5" />
+          </div>
+        </div>
+
+        <div class="inline-row bot-actions-row">
+          <button id="saveBotConfigBtn" class="primary" type="button">Сохранить конфиг</button>
+          <button id="toggleBotEnabledBtn" type="button">Пауза / Запуск</button>
+          <button id="dispatchWorkflowBtn" type="button">▶ Запустить сейчас</button>
+        </div>
+
+        <div class="setting-block emergency-box">
+          <label>Аварийная остановка потока</label>
+          <button
+            id="emergencyStopBtn"
+            class="emergency-btn"
+            type="button"
+            aria-label="Удерживайте 1.5 секунды для аварийной остановки бота"
+          >
+            <span class="emergency-fill" id="emergencyFill"></span>
+            <span class="emergency-label" id="emergencyLabel">СТОП — удерживайте 1.5 сек</span>
+          </button>
+          <span id="botActionStatus" class="hint">Удержание 1.5 сек выключает отправку и ставит бота на паузу</span>
+        </div>
       </div>
     </section>
 
