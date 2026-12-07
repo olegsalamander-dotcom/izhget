@@ -1,7 +1,11 @@
 const DEFAULT_DOMAIN = 'izhget';
 const DEFAULT_TAG = '#срочно';
+const DEFAULT_BRANCH = 'main';
+const WORKFLOW_FILE = 'vk-watcher.yml';
+const CONFIG_PATH = 'bot/config.json';
 const POSTS_COUNT = 5;
 const API_VERSION = '5.199';
+const EMERGENCY_HOLD_MS = 1500;
 
 const state = {
   domain: DEFAULT_DOMAIN,
@@ -14,7 +18,14 @@ const state = {
   newestTimestamp: 0,
   lastSeenId: 0,
   groupName: 'Ижевский городской электротранспорт',
-  screenName: DEFAULT_DOMAIN
+  screenName: DEFAULT_DOMAIN,
+  botConfig: {
+    enabled: true,
+    domain: DEFAULT_DOMAIN,
+    tag: DEFAULT_TAG,
+    postsCount: POSTS_COUNT
+  },
+  botBusy: false
 };
 
 const dom = {
@@ -31,6 +42,22 @@ const dom = {
   clearTagBtn: document.getElementById('clearTagBtn'),
   tokenInput: document.getElementById('tokenInput'),
   saveTokenBtn: document.getElementById('saveTokenBtn'),
+  ghRepoInput: document.getElementById('ghRepoInput'),
+  ghBranchInput: document.getElementById('ghBranchInput'),
+  ghTokenInput: document.getElementById('ghTokenInput'),
+  saveGhBtn: document.getElementById('saveGhBtn'),
+  ghStatusHint: document.getElementById('ghStatusHint'),
+  botStateBadge: document.getElementById('botStateBadge'),
+  botDomainInput: document.getElementById('botDomainInput'),
+  botTagInput: document.getElementById('botTagInput'),
+  botPostsCountInput: document.getElementById('botPostsCountInput'),
+  saveBotConfigBtn: document.getElementById('saveBotConfigBtn'),
+  toggleBotEnabledBtn: document.getElementById('toggleBotEnabledBtn'),
+  dispatchWorkflowBtn: document.getElementById('dispatchWorkflowBtn'),
+  emergencyStopBtn: document.getElementById('emergencyStopBtn'),
+  emergencyFill: document.getElementById('emergencyFill'),
+  emergencyLabel: document.getElementById('emergencyLabel'),
+  botActionStatus: document.getElementById('botActionStatus'),
   errorBox: document.getElementById('errorBox'),
   statusText: document.getElementById('statusText'),
   activeFilterBadge: document.getElementById('activeFilterBadge'),
@@ -41,6 +68,14 @@ const dom = {
   lightbox: document.getElementById('lightbox'),
   lightboxImg: document.getElementById('lightboxImg')
 };
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 function setupPwaManifest() {
   try {
@@ -80,6 +115,9 @@ function setupPwaManifest() {
 function setSettingsOpen(open) {
   dom.settingsSpoiler.hidden = !open;
   dom.toggleSettingsBtn.classList.toggle('active-toggle', open);
+  if (open && hasGhCredentials()) {
+    loadBotConfigFromGitHub({ silent: true });
+  }
 }
 
 function syncMediaModeButton() {
@@ -100,6 +138,12 @@ function normalizeSingleTag(raw) {
   return `#${tokens[0]}`;
 }
 
+function clampPostsCount(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return POSTS_COUNT;
+  return Math.min(100, Math.max(1, Math.trunc(n)));
+}
+
 function matchesTagFilter(post, tag) {
   if (!tag) return true;
   const mainText = (post.text || '').toLowerCase();
@@ -117,6 +161,422 @@ function parseDomain(raw) {
   clean = clean.replace(/^@/, '');
   clean = clean.split(/[/?#]/)[0];
   return clean || DEFAULT_DOMAIN;
+}
+
+function parseRepoSlug(raw) {
+  const clean = (raw || '')
+    .trim()
+    .replace(/^https?:\/\/github\.com\//i, '')
+    .replace(/\.git$/i, '')
+    .replace(/^\/+|\/+$/g, '');
+  const parts = clean.split('/').filter(Boolean);
+  if (parts.length !== 2) return null;
+  return { owner: parts[0], repo: parts[1], slug: `${parts[0]}/${parts[1]}` };
+}
+
+function getGhSettings() {
+  const repoRaw = (dom.ghRepoInput.value || localStorage.getItem('gh_repo_slug') || '').trim();
+  const branchRaw = (dom.ghBranchInput.value || localStorage.getItem('gh_branch') || DEFAULT_BRANCH).trim() || DEFAULT_BRANCH;
+  const tokenRaw = (dom.ghTokenInput.value || localStorage.getItem('gh_pat_token') || '').trim();
+  const parsedRepo = parseRepoSlug(repoRaw);
+  return {
+    owner: parsedRepo ? parsedRepo.owner : '',
+    repo: parsedRepo ? parsedRepo.repo : '',
+    slug: parsedRepo ? parsedRepo.slug : repoRaw,
+    branch: branchRaw,
+    token: tokenRaw,
+    validRepo: Boolean(parsedRepo)
+  };
+}
+
+function hasGhCredentials() {
+  const gh = getGhSettings();
+  return Boolean(gh.validRepo && gh.token);
+}
+
+function encodeUtf8Base64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function decodeUtf8Base64(b64) {
+  const cleaned = String(b64 || '').replace(/\s+/g, '');
+  const binary = atob(cleaned);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+async function ghRequest(endpoint, { method = 'GET', body } = {}) {
+  const gh = getGhSettings();
+  if (!gh.validRepo) {
+    throw new Error('Укажите репозиторий GitHub в формате owner/repo в настройках страницы.');
+  }
+  if (!gh.token) {
+    throw new Error('Укажите GitHub Token в настройках страницы.');
+  }
+
+  const res = await fetch(`https://api.github.com${endpoint}`, {
+    method,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${gh.token}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {})
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+  });
+
+  if (res.status === 204) {
+    return null;
+  }
+
+  const text = await res.text();
+  let data = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { message: text };
+    }
+  }
+
+  if (!res.ok) {
+    const err = new Error(data?.message || `GitHub API ошибка ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+
+  return data;
+}
+
+function syncBotUi() {
+  const cfg = state.botConfig;
+  dom.botDomainInput.value = cfg.domain;
+  dom.botTagInput.value = cfg.tag;
+  dom.botPostsCountInput.value = String(cfg.postsCount);
+
+  dom.botStateBadge.classList.remove('is-active', 'is-paused');
+  if (cfg.enabled) {
+    dom.botStateBadge.textContent = 'Статус: активен';
+    dom.botStateBadge.classList.add('is-active');
+    dom.toggleBotEnabledBtn.textContent = 'Поставить на паузу';
+    dom.emergencyStopBtn.classList.remove('stopped');
+    dom.emergencyLabel.textContent = 'СТОП — удерживайте 1.5 сек';
+  } else {
+    dom.botStateBadge.textContent = 'Статус: на паузе';
+    dom.botStateBadge.classList.add('is-paused');
+    dom.toggleBotEnabledBtn.textContent = 'Включить бота';
+    dom.emergencyStopBtn.classList.add('stopped');
+    dom.emergencyLabel.textContent = 'БОТ ОСТАНОВЛЕН (удержание 1.5 сек)';
+  }
+}
+
+function setBotBusy(busy) {
+  state.botBusy = busy;
+  dom.saveBotConfigBtn.disabled = busy;
+  dom.toggleBotEnabledBtn.disabled = busy;
+  dom.dispatchWorkflowBtn.disabled = busy;
+  dom.emergencyStopBtn.disabled = busy;
+}
+
+function setBotStatus(msg) {
+  dom.botActionStatus.textContent = msg;
+}
+
+async function fetchConfigFileWithSha() {
+  const gh = getGhSettings();
+  const encodedBranch = encodeURIComponent(gh.branch);
+  try {
+    const file = await ghRequest(`/repos/${gh.owner}/${gh.repo}/contents/${CONFIG_PATH}?ref=${encodedBranch}`);
+    const decoded = decodeUtf8Base64(file.content || '');
+    const parsed = JSON.parse(decoded);
+    return {
+      sha: file.sha || null,
+      config: {
+        enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
+        domain: parseDomain(parsed.domain || DEFAULT_DOMAIN),
+        tag: normalizeSingleTag(parsed.tag ?? DEFAULT_TAG),
+        postsCount: clampPostsCount(parsed.postsCount)
+      }
+    };
+  } catch (err) {
+    if (err && err.status === 404) {
+      return {
+        sha: null,
+        config: { ...state.botConfig }
+      };
+    }
+    throw err;
+  }
+}
+
+async function writeBotConfigToGitHub(nextConfig, commitMessage) {
+  const gh = getGhSettings();
+  const normalized = {
+    enabled: Boolean(nextConfig.enabled),
+    domain: parseDomain(nextConfig.domain),
+    tag: normalizeSingleTag(nextConfig.tag),
+    postsCount: clampPostsCount(nextConfig.postsCount)
+  };
+
+  const payloadContent = encodeUtf8Base64(JSON.stringify(normalized, null, 2) + '\n');
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const current = await fetchConfigFileWithSha();
+    try {
+      await ghRequest(`/repos/${gh.owner}/${gh.repo}/contents/${CONFIG_PATH}`, {
+        method: 'PUT',
+        body: {
+          message: commitMessage,
+          content: payloadContent,
+          branch: gh.branch,
+          ...(current.sha ? { sha: current.sha } : {})
+        }
+      });
+      state.botConfig = normalized;
+      syncBotUi();
+      return normalized;
+    } catch (err) {
+      if (err && err.status === 409 && attempt === 0) {
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  return normalized;
+}
+
+async function loadBotConfigFromGitHub({ silent = false } = {}) {
+  if (!hasGhCredentials()) {
+    if (!silent) {
+      setBotStatus('Укажите репозиторий и GitHub Token в настройках страницы.');
+    }
+    return;
+  }
+
+  setBotBusy(true);
+  if (!silent) {
+    setBotStatus('Читаю bot/config.json из GitHub...');
+  }
+
+  try {
+    const fetched = await fetchConfigFileWithSha();
+    state.botConfig = fetched.config;
+    syncBotUi();
+    setBotStatus(
+      fetched.sha
+        ? `Загружен bot/config.json (${state.botConfig.domain}, ${state.botConfig.tag || 'без тега'}, ${state.botConfig.postsCount} шт.)`
+        : 'Файл bot/config.json ещё не создан — сохраните конфиг для создания.'
+    );
+  } catch (err) {
+    if (!silent) {
+      setBotStatus(`Ошибка чтения конфига: ${err.message}`);
+    }
+  } finally {
+    setBotBusy(false);
+  }
+}
+
+async function handleSaveBotConfig() {
+  dom.errorBox.hidden = true;
+  const candidate = {
+    enabled: state.botConfig.enabled,
+    domain: parseDomain(dom.botDomainInput.value),
+    tag: normalizeSingleTag(dom.botTagInput.value),
+    postsCount: clampPostsCount(dom.botPostsCountInput.value)
+  };
+
+  setBotBusy(true);
+  setBotStatus('Сохраняю bot/config.json...');
+
+  try {
+    const gh = getGhSettings();
+    const saved = await writeBotConfigToGitHub(candidate, 'chore(bot): update bot/config.json');
+    if (saved.enabled) {
+      await ghRequest(`/repos/${gh.owner}/${gh.repo}/actions/workflows/${WORKFLOW_FILE}/enable`, {
+        method: 'PUT'
+      }).catch(() => {});
+    }
+    setBotStatus(`Сохранено: ${saved.domain}, тег "${saved.tag || 'все'}", постов ${saved.postsCount}.`);
+  } catch (err) {
+    setBotStatus(`Ошибка сохранения: ${err.message}`);
+    showError(`Не удалось сохранить настройки бота: ${err.message}`);
+  } finally {
+    setBotBusy(false);
+  }
+}
+
+async function handleToggleBotEnabled() {
+  dom.errorBox.hidden = true;
+  const nextEnabled = !state.botConfig.enabled;
+  const candidate = {
+    ...state.botConfig,
+    domain: parseDomain(dom.botDomainInput.value || state.botConfig.domain),
+    tag: normalizeSingleTag(dom.botTagInput.value ?? state.botConfig.tag),
+    postsCount: clampPostsCount(dom.botPostsCountInput.value || state.botConfig.postsCount),
+    enabled: nextEnabled
+  };
+
+  setBotBusy(true);
+  setBotStatus(nextEnabled ? 'Включаю бота...' : 'Ставлю бота на паузу...');
+
+  try {
+    const gh = getGhSettings();
+    await writeBotConfigToGitHub(
+      candidate,
+      nextEnabled ? 'chore(bot): resume bot via config' : 'chore(bot): pause bot via config'
+    );
+    const wfEndpoint = nextEnabled ? 'enable' : 'disable';
+    await ghRequest(`/repos/${gh.owner}/${gh.repo}/actions/workflows/${WORKFLOW_FILE}/${wfEndpoint}`, {
+      method: 'PUT'
+    }).catch(() => {});
+
+    setBotStatus(nextEnabled ? 'Бот включён и готов к работе.' : 'Бот поставлен на паузу.');
+  } catch (err) {
+    setBotStatus(`Ошибка переключения: ${err.message}`);
+    showError(`Ошибка изменения статуса бота: ${err.message}`);
+  } finally {
+    setBotBusy(false);
+  }
+}
+
+async function handleDispatchWorkflow() {
+  dom.errorBox.hidden = true;
+  const gh = getGhSettings();
+
+  setBotBusy(true);
+  setBotStatus('Запускаю workflow вручную...');
+
+  try {
+    await ghRequest(`/repos/${gh.owner}/${gh.repo}/actions/workflows/${WORKFLOW_FILE}/enable`, {
+      method: 'PUT'
+    }).catch(() => {});
+
+    await ghRequest(`/repos/${gh.owner}/${gh.repo}/actions/workflows/${WORKFLOW_FILE}/dispatches`, {
+      method: 'POST',
+      body: { ref: gh.branch }
+    });
+
+    setBotStatus(`Запуск отправлен в ветку ${gh.branch}.`);
+  } catch (err) {
+    setBotStatus(`Ошибка запуска: ${err.message}`);
+    showError(`Не удалось запустить workflow: ${err.message}`);
+  } finally {
+    setBotBusy(false);
+  }
+}
+
+async function triggerEmergencyStop() {
+  dom.errorBox.hidden = true;
+  const candidate = {
+    ...state.botConfig,
+    domain: parseDomain(dom.botDomainInput.value || state.botConfig.domain),
+    tag: normalizeSingleTag(dom.botTagInput.value ?? state.botConfig.tag),
+    postsCount: clampPostsCount(dom.botPostsCountInput.value || state.botConfig.postsCount),
+    enabled: false
+  };
+
+  setBotBusy(true);
+  setBotStatus('АВАРИЙНЫЙ СТОП: останавливаю бота...');
+
+  try {
+    const gh = getGhSettings();
+    await writeBotConfigToGitHub(candidate, 'emergency(bot): stop message flow via emergency button');
+    await ghRequest(`/repos/${gh.owner}/${gh.repo}/actions/workflows/${WORKFLOW_FILE}/disable`, {
+      method: 'PUT'
+    }).catch(() => {});
+
+    setBotStatus('АВАРИЙНЫЙ СТОП выполнен: enabled=false, workflow остановлен.');
+  } catch (err) {
+    setBotStatus(`Ошибка аварийного стопа: ${err.message}`);
+    showError(`Ошибка при аварийной остановке: ${err.message}`);
+  } finally {
+    setBotBusy(false);
+  }
+}
+
+function setupEmergencyHoldButton() {
+  let holdStart = 0;
+  let rafId = 0;
+  let completed = false;
+  let suppressNextClick = false;
+
+  function setFill(percent) {
+    const clamped = Math.max(0, Math.min(100, percent));
+    dom.emergencyFill.style.width = `${clamped}%`;
+  }
+
+  function stopHold({ finished = false } = {}) {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    holdStart = 0;
+    if (!finished) {
+      setFill(0);
+    } else {
+      setTimeout(() => setFill(0), 250);
+    }
+  }
+
+  function tick(now) {
+    if (!holdStart || completed) return;
+    const elapsed = now - holdStart;
+    const progress = (elapsed / EMERGENCY_HOLD_MS) * 100;
+    setFill(progress);
+
+    if (elapsed >= EMERGENCY_HOLD_MS) {
+      completed = true;
+      suppressNextClick = true;
+      setFill(100);
+      stopHold({ finished: true });
+      triggerEmergencyStop().finally(() => {
+        completed = false;
+      });
+      return;
+    }
+
+    rafId = requestAnimationFrame(tick);
+  }
+
+  dom.emergencyStopBtn.addEventListener('pointerdown', (e) => {
+    if (state.botBusy || e.button > 0) return;
+    completed = false;
+    suppressNextClick = false;
+    holdStart = performance.now();
+    try {
+      dom.emergencyStopBtn.setPointerCapture(e.pointerId);
+    } catch (_) {
+      // Игнорируем если захват недоступен
+    }
+    rafId = requestAnimationFrame(tick);
+  });
+
+  function cancelIfActive() {
+    if (holdStart && !completed) {
+      stopHold({ finished: false });
+    }
+  }
+
+  dom.emergencyStopBtn.addEventListener('pointerup', cancelIfActive);
+  dom.emergencyStopBtn.addEventListener('pointercancel', cancelIfActive);
+  dom.emergencyStopBtn.addEventListener('lostpointercapture', cancelIfActive);
+
+  dom.emergencyStopBtn.addEventListener('click', (e) => {
+    if (suppressNextClick) {
+      e.preventDefault();
+      e.stopPropagation();
+      suppressNextClick = false;
+    }
+  });
 }
 
 function callVkApi(method, params) {
@@ -252,9 +712,10 @@ function renderAttachments(attachments) {
     const gridClass = getPhotoGridClass(photos.length);
     html += `<div class="photo-grid ${gridClass}">`;
     photos.forEach((url) => {
+      const safeUrl = escapeHtml(url);
       html += `
-        <div class="photo-tile" data-full-src="${url}">
-          <img class="att-photo" src="${url}" loading="lazy" alt="Вложение" />
+        <div class="photo-tile" data-full-src="${safeUrl}">
+          <img class="att-photo" src="${safeUrl}" loading="lazy" alt="Вложение" />
         </div>
       `;
     });
@@ -264,10 +725,13 @@ function renderAttachments(attachments) {
   if (links.length) {
     html += '<div class="link-attachments">';
     links.forEach((link) => {
+      const safeHref = escapeHtml(link.url || '');
+      const safeTitle = escapeHtml(link.title || link.url || '');
+      const safeCap = escapeHtml(link.caption || 'Внешняя ссылка');
       html += `
-        <a class="att-link" href="${link.url}" target="_blank" rel="noopener">
-          ${link.title || link.url}
-          <span>${link.caption || 'Внешняя ссылка'}</span>
+        <a class="att-link" href="${safeHref}" target="_blank" rel="noopener">
+          ${safeTitle}
+          <span>${safeCap}</span>
         </a>
       `;
     });
@@ -353,7 +817,7 @@ function applyFilterAndRender() {
 
   if (!state.visiblePosts.length) {
     const emptyText = state.tagFilter
-      ? `Нет постов с тегом <b>${state.tagFilter}</b> в загруженной части. Нажмите «Ещё», чтобы поискать глубже.`
+      ? `Нет постов с тегом <b>${escapeHtml(state.tagFilter)}</b> в загруженной части. Нажмите «Ещё», чтобы поискать глубже.`
       : 'В этом сообществе пока нет открытых записей.';
     dom.feed.innerHTML = `<div class="post">${emptyText}</div>`;
   } else {
@@ -512,6 +976,39 @@ dom.saveTokenBtn.addEventListener('click', () => {
   }
 });
 
+dom.saveGhBtn.addEventListener('click', () => {
+  const parsed = parseRepoSlug(dom.ghRepoInput.value);
+  const branch = (dom.ghBranchInput.value || DEFAULT_BRANCH).trim() || DEFAULT_BRANCH;
+  const token = dom.ghTokenInput.value.trim();
+
+  if (!parsed) {
+    dom.ghStatusHint.textContent = 'Укажите репозиторий в формате owner/repo';
+    return;
+  }
+
+  dom.ghRepoInput.value = parsed.slug;
+  dom.ghBranchInput.value = branch;
+  localStorage.setItem('gh_repo_slug', parsed.slug);
+  localStorage.setItem('gh_branch', branch);
+  if (token) {
+    localStorage.setItem('gh_pat_token', token);
+  } else {
+    localStorage.removeItem('gh_pat_token');
+  }
+
+  dom.ghStatusHint.textContent = token
+    ? `Сохранено (${parsed.slug} @ ${branch}). Загружаю конфиг бота...`
+    : 'Репозиторий сохранён, но токен пуст.';
+
+  if (token) {
+    loadBotConfigFromGitHub({ silent: false });
+  }
+});
+
+dom.saveBotConfigBtn.addEventListener('click', handleSaveBotConfig);
+dom.toggleBotEnabledBtn.addEventListener('click', handleToggleBotEnabled);
+dom.dispatchWorkflowBtn.addEventListener('click', handleDispatchWorkflow);
+
 function applyTagFilter() {
   const normalized = normalizeSingleTag(dom.tagInput.value);
   dom.tagInput.value = normalized;
@@ -550,6 +1047,7 @@ dom.domainInput.addEventListener('keydown', (e) => {
 
 (function init() {
   setupPwaManifest();
+  setupEmergencyHoldButton();
 
   const savedDomain = localStorage.getItem('vk_saved_domain') || DEFAULT_DOMAIN;
   const savedToken = localStorage.getItem('vk_service_token') || '';
@@ -558,13 +1056,24 @@ dom.domainInput.addEventListener('keydown', (e) => {
   const initialTag = savedTag !== null ? normalizeSingleTag(savedTag) : DEFAULT_TAG;
   const savedTextOnly = localStorage.getItem('vk_text_only') === '1';
 
+  const savedGhRepo = localStorage.getItem('gh_repo_slug') || '';
+  const savedGhBranch = localStorage.getItem('gh_branch') || DEFAULT_BRANCH;
+  const savedGhToken = localStorage.getItem('gh_pat_token') || '';
+
   state.domain = savedDomain;
   state.tagFilter = initialTag;
   state.textOnly = savedTextOnly;
+  state.botConfig.domain = savedDomain;
+  state.botConfig.tag = initialTag || DEFAULT_TAG;
 
   dom.domainInput.value = `https://vk.ru/${savedDomain}`;
   dom.tokenInput.value = savedToken;
   dom.tagInput.value = initialTag;
+  dom.ghRepoInput.value = savedGhRepo;
+  dom.ghBranchInput.value = savedGhBranch;
+  dom.ghTokenInput.value = savedGhToken;
+
+  syncBotUi();
   updateFilterBadge();
   syncMediaModeButton();
 
