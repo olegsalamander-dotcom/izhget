@@ -13,22 +13,30 @@ if (!VK_TOKEN || !TG_TOKEN || !TG_CHAT_ID) {
   process.exit(1);
 }
 
+function normalizeTag(raw) {
+  const clean = String(raw || '').trim().toLowerCase();
+  if (!clean) return '';
+  return clean.startsWith('#') ? clean : `#${clean}`;
+}
+
+function clampPostsCount(raw, fallback) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(100, Math.max(1, Math.trunc(n)));
+}
+
 async function readConfig() {
+  const fallbackCount = clampPostsCount(process.env.VK_POSTS_COUNT, 5);
   const defaults = {
     enabled: true,
-    domain: process.env.VK_DOMAIN || 'izhget',
-    tag: (process.env.VK_TAG || '#срочно').trim().toLowerCase(),
-    postsCount: Number(process.env.VK_POSTS_COUNT) || 5
+    domain: (process.env.VK_DOMAIN || 'izhget').trim(),
+    tag: normalizeTag(process.env.VK_TAG ?? '#срочно'),
+    postsCount: fallbackCount
   };
 
   try {
     const raw = await fs.readFile(CONFIG_FILE, 'utf8');
     const parsed = JSON.parse(raw);
-
-    const parsedCount = Number(parsed.postsCount);
-    const safeCount = Number.isFinite(parsedCount)
-      ? Math.min(100, Math.max(1, Math.trunc(parsedCount)))
-      : defaults.postsCount;
 
     return {
       enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : defaults.enabled,
@@ -36,8 +44,8 @@ async function readConfig() {
         typeof parsed.domain === 'string' && parsed.domain.trim()
           ? parsed.domain.trim()
           : defaults.domain,
-      tag: typeof parsed.tag === 'string' ? parsed.tag.trim().toLowerCase() : defaults.tag,
-      postsCount: safeCount
+      tag: typeof parsed.tag === 'string' ? normalizeTag(parsed.tag) : defaults.tag,
+      postsCount: clampPostsCount(parsed.postsCount, defaults.postsCount)
     };
   } catch {
     return defaults;
@@ -50,7 +58,7 @@ async function readState() {
     const parsed = JSON.parse(raw);
     const lastId = Number(parsed.lastNotifiedId);
     return {
-      lastNotifiedId: Number.isFinite(lastId) && lastId > 0 ? lastId : 0
+      lastNotifiedId: Number.isFinite(lastId) && lastId > 0 ? Math.trunc(lastId) : 0
     };
   } catch {
     return { lastNotifiedId: 0 };
@@ -74,7 +82,8 @@ function getPostText(post) {
 
 function hasTag(post, tag) {
   if (!tag) return true;
-  const cleanTag = tag.startsWith('#') ? tag : `#${tag}`;
+  const cleanTag = normalizeTag(tag);
+  if (!cleanTag) return true;
   const mainText = (post.text || '').toLowerCase();
   const repostText =
     post.copy_history && post.copy_history[0] && post.copy_history[0].text
